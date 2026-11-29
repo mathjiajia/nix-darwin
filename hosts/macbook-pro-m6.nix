@@ -11,7 +11,6 @@
 
     # Productivity
     "hazeover"
-    "soulver-cli"
 
     # Media and design
     "iina"

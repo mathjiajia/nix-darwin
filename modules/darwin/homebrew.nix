@@ -31,6 +31,7 @@
       "keyboard-maestro"
       "launchbar"
       "loop"
+      "soulver-cli"
       "thingsmacsandboxhelper"
       "tinycast"
 
