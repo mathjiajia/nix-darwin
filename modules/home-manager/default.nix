@@ -1,8 +1,9 @@
-{ inputs, lib, pkgs, hostName, ... }:
-let
-  # MacTeX until nixpkgs ships TeX Live 2026: NixOS/nixpkgs#582441.
-  nixTeX = lib.versionAtLeast pkgs.texliveFull.version "2026";
-in
+{
+  inputs,
+  pkgs,
+  hostName,
+  ...
+}:
 {
   imports = [
     inputs.nixvim.homeModules.nixvim
@@ -22,7 +23,7 @@ in
 
   home = {
     stateVersion = "26.11";
-    sessionPath = lib.optional (!nixTeX) "/Library/TeX/texbin";
+    sessionPath = [ "/Library/TeX/texbin" ];
     sessionVariables = {
       MANPAGER = "nvim +Man!";
     };
@@ -37,13 +38,30 @@ in
       nodejs
       python3
       # typst
+      witr
+
+      # Language servers
+      emmylua-ls
+      # Use the prebuilt runtime to avoid compiling .NET on Darwin.
+      (marksman.override {
+        dotnetCorePackages = dotnetCorePackages // {
+          runtime_9_0 = dotnetCorePackages.runtime_9_0-bin;
+        };
+      })
+      matlab-language-server
+      nixd
+      pyrefly
+      ruff
+      taplo
+      texlab
 
       # Fonts
       lxgw-wenkai
       # maple-mono.NF-CN # wait for 8.0
       nerd-fonts.symbols-only
-    ]
-    ++ lib.optional nixTeX texliveFull;
+
+      # texliveFull
+    ];
   };
 
   programs = {
@@ -87,7 +105,7 @@ in
       enable = true;
       arguments = [
         "--hidden"
-        "--glob=!.git"
+        "--glob-not=.git"
         "--smart-case"
       ];
     };

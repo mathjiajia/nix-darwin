@@ -1,9 +1,10 @@
-{ lib, pkgs, ... }: {
+{
   lsp.servers.marksman = {
     enable = true;
+    package = null;
     config = {
       cmd = [
-        (lib.getExe pkgs.marksman)
+        "marksman"
         "server"
       ];
       filetypes = [ "markdown" ];

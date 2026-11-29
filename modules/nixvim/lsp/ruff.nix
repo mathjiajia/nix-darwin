@@ -1,9 +1,10 @@
-{ lib, pkgs, ... }: {
+{
   lsp.servers.ruff = {
     enable = true;
+    package = null;
     config = {
       cmd = [
-        (lib.getExe pkgs.ruff)
+        "ruff"
         "server"
       ];
       filetypes = [ "python" ];

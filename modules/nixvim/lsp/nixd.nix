@@ -1,8 +1,9 @@
-{ lib, pkgs, hostName, ... }: {
+{ hostName, ... }: {
   lsp.servers.nixd = {
     enable = true;
+    package = null;
     config = {
-      cmd = [ (lib.getExe pkgs.nixd) ];
+      cmd = [ "nixd" ];
       filetypes = [ "nix" ];
       root_markers = [
         "flake.nix"

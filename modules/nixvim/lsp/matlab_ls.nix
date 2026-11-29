@@ -1,9 +1,10 @@
-{ lib, pkgs, ... }: {
+{
   lsp.servers.matlab_ls = {
     enable = true;
+    package = null;
     config = {
       cmd = [
-        (lib.getExe pkgs.matlab-language-server)
+        "matlab-language-server"
         "--stdio"
       ];
       filetypes = [ "matlab" ];

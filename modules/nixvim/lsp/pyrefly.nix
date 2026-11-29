@@ -1,9 +1,10 @@
-{ lib, pkgs, ... }: {
+{
   lsp.servers.pyrefly = {
     enable = true;
+    package = null;
     config = {
       cmd = [
-        (lib.getExe pkgs.pyrefly)
+        "pyrefly"
         "lsp"
       ];
       filetypes = [ "python" ];

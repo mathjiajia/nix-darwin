@@ -1,8 +1,9 @@
-{ lib, pkgs, ... }: {
+{ hmConfig, ... }: {
   lsp.servers.texlab = {
     enable = true;
+    package = null;
     config = {
-      cmd = [ (lib.getExe pkgs.texlab) ];
+      cmd = [ "texlab" ];
       filetypes = [
         "tex"
         "plaintex"
@@ -34,7 +35,7 @@
             "--execute-command"
             "turn_on_synctex"
             "--inverse-search"
-            "${lib.getExe pkgs.texlab} inverse-search --input \"%%1\" --line1 %%2"
+            "${hmConfig.home.profileDirectory}/bin/texlab inverse-search --input \"%%1\" --line1 %%2"
             "--forward-search-file"
             "%f"
             "--forward-search-line"

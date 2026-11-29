@@ -1,14 +1,9 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
-{
+{ config, ... }: {
   lsp.servers.emmylua_ls = {
     enable = true;
+    package = null;
     config = {
-      cmd = [ (lib.getExe pkgs.emmylua-ls) ];
+      cmd = [ "emmylua_ls" ];
       filetypes = [ "lua" ];
       root_markers = [
         [

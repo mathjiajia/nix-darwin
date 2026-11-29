@@ -1,9 +1,10 @@
-{ lib, pkgs, ... }: {
+{
   lsp.servers.taplo = {
     enable = true;
+    package = null;
     config = {
       cmd = [
-        (lib.getExe pkgs.taplo)
+        "taplo"
         "lsp"
         "stdio"
       ];
