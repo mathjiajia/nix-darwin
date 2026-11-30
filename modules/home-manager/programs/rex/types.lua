@@ -4,7 +4,7 @@
 -- Lua API: https://www.superlogical.com/rex/docs/reference/lua
 -- Custom UI: https://www.superlogical.com/rex/docs/customize/custom-ui
 -- Resume rules: https://www.superlogical.com/rex/docs/customize/resume-rules
--- Session and terminal shapes checked against Rex 0.1.0-preview.25, API revision 24.
+-- Checked against Rex preview.25 (API 24) and snapshot.2742 (API 27).
 
 ---@class rex: rex.Server
 ---@field bind        fun(key: string, action: string | rex.KeyHandler, args?: table)                              Config only; named actions are bound at load time.
@@ -75,20 +75,23 @@
 ---@field timeout?     number Seconds to wait for an answer; defaults to 300, at most 3600.
 
 -- placeholder and value apply to the field that filters the list.
----@class rex.ui.PickPrompt: rex.ui.InputPrompt
----@field items        (rex.ui.Item | string)[] At most 2,000, in display order; may be empty. A string is an item whose id and title are that string.
+---@class rex.ui.PickOptions: rex.ui.InputPrompt
+---@field items(rex.ui.Item | string)[] Up to 2,000 items in display order. A string supplies both the id and title.
+
+---@class rex.ui.PickPrompt: rex.ui.PickOptions
 ---@field multiple?    false
 ---@field allow_other? false
 
 -- Returns ids in the order of items; an empty list when nothing is ticked.
 -- Cmd+Return confirms.
----@class rex.ui.PickManyPrompt: rex.ui.InputPrompt
----@field items    (rex.ui.Item | string)[]
----@field multiple true
+---@class rex.ui.PickManyPrompt: rex.ui.PickOptions
+---@field multiple     true
+---@field allow_other? false
 
 -- Typed text comes back as { text = "..." }, so it can't be mistaken for an id.
----@class rex.ui.PickOtherPrompt: rex.ui.PickPrompt
----@field allow_other true Can't be combined with multiple.
+---@class rex.ui.PickOtherPrompt: rex.ui.PickOptions
+---@field allow_other true
+---@field multiple?   false
 
 ---@class rex.ui.Item
 ---@field id        string      What rex.ui.pick returns; required and unique within items.
@@ -155,31 +158,42 @@
 ---@class rex.HostEndpoint: rex.HostConfig
 ---@field endpoint string
 
----@alias rex.Host rex.HostEndpoints|rex.HostEndpoint
+---@alias rex.Host rex.HostEndpoints | rex.HostEndpoint
 
 -- Settings are only used for resume rules today, under resume.trust.<program>
 -- and resume.defaults. false removes a named item, such as a rule or a flag.
 ---@alias rex.SettingValue boolean | number | string | rex.resume.Rule | rex.resume.Flag | string[] | table
 
 ---@class rex.Match
----@field uuid  rex.Matcher                   A UUID.
----@field id    rex.Matcher                   1 to 128 letters, digits, and underscores.
----@field under fun(dir: string): rex.Matcher An absolute path inside dir, but not dir itself; dir is absolute or starts with ~.
+---@field uuid  rex.PrefixMatcher             A UUID.
+---@field id    rex.PrefixMatcher             1 to 128 letters, digits, and underscores.
+---@field name  rex.PrefixMatcher             Snapshot.2742. A name such as deploy/web.
+---@field any   rex.Matcher                   Snapshot.2742. One nonempty argument that does not start with a dash. Requires detect = true.
+---@field under fun(dir: string): rex.Matcher Matches paths below dir, which must be absolute or start with ~. Detection resolves relative paths from the program's working directory.
 
 ---@class rex.Matcher
 
+-- On snapshot.2742 these matchers can also take a literal prefix.
+---@class rex.PrefixMatcher: rex.Matcher
+---@overload fun(options?: { prefix?: string }): rex.Matcher
+
 ---@class rex.resume.Rule
----@field command (string | string[] | rex.Matcher)[] The program's name or absolute path, then each argument: a string, a list of alternatives, or a matcher.
----@field flags?  table<string, rex.resume.Flag>       Every flag the program may be started with; without flags, nothing may follow command.
----@field dir?    string | string[]                   Directories the program may be resumed in, including those below them.
+---@field command (string | string[] | rex.Matcher)[] Program name or absolute path, then literals, alternatives, or matchers. Snapshot.2742 also accepts alternatives for the program.
+---@field flags?  table<string, rex.resume.Flag>      Flags Rex accepts on the original command line.
+---@field dir?    string | string[] | false           Allowed directories and their descendants. Snapshot.2742 accepts false to remove the restriction.
+---@field detect? boolean                             Snapshot.2742. Recognize a foreground program that does not report a resume command.
+---@field run?    string[]                            Snapshot.2742. Literal command to run when a detected program resumes. Requires detect = true.
+---@field except? string | string[] | false           Snapshot.2742. Reject these first positional arguments after skipping flags and their values. Requires flags when set.
 
--- "keep" or "drop" says whether the flag comes back when the program is resumed.
----@alias rex.resume.Flag "keep" | "drop" | rex.resume.FlagWithValues
+-- "keep" and "drop" control whether the flag is replayed. Snapshot.2742 also
+-- accepts "refuse" to reject the command line and action as a named field.
+---@alias rex.resume.FlagAction "keep" | "drop" | "refuse"
+---@alias rex.resume.Flag false | rex.resume.FlagAction | rex.resume.FlagWithValues | { action: rex.resume.FlagAction, values?: rex.resume.FlagValues }
+---@alias rex.resume.FlagValues 1 | "optional" | "many" | "none"                                                                                        Explicit "none" requires snapshot.2742.
 
--- For example { "keep", values = 1 }.
 ---@class rex.resume.FlagWithValues
----@field [1]    "keep" | "drop"
----@field values 1 | "optional" | "many" 1 takes the next argument; optional, the next unless it starts with -; many, every one up to the next flag.
+---@field [1]     rex.resume.FlagAction
+---@field values? rex.resume.FlagValues Defaults to no values. "optional" and "many" stop at the next flag.
 
 ---@alias rex.LogLevel "debug"|"info"|"warn"|"error"
 ---@alias rex.Direction "horizontal"|"vertical"
@@ -235,12 +249,12 @@
 ---@field detach?    boolean                       Let the process outlive the action, handler, timer, or script that started it.
 
 ---@class rex.ExecResult
----@field code      integer - 1 when terminated by a signal.
+---@field code      integer Exit code, or -1 when a signal ends the process.
 ---@field signal?   string
 ---@field stdout    string
 ---@field stderr    string
 ---@field timed_out boolean
----@field ok        boolean     True for exit code 0 without a timeout.
+---@field ok        boolean True for exit code 0 without a timeout.
 
 ---@class rex.Exec
 ---@overload fun(argv: string[], opts?: rex.ExecOptions): rex.ExecResult?, string?
@@ -263,39 +277,44 @@
 ---@field decode fun(text: string): any, string?                                JSON null becomes nil, and a null in an array is dropped.
 
 -- Event names remain open to plugins and future Rex versions.
----@alias rex.EventName string
---- |      "window_created"
---- |      "window_closed"
---- |      "window_label_changed"
---- |      "active_window_changed"
---- |      "block_created"
---- |      "block_closed"
---- |      "session_label_changed"
---- |      "session_view_changed"
---- |      "client_connected"
---- |      "client_disconnected"
---- |      "client_connection_changed"
---- |      "creator_changed"
---- |      "block_event"
---- |      "terminal.child_exited"
---- |      "terminal.pwd_changed"
---- |      "terminal.title_changed"
---- |      "terminal.bell"
---- |      "terminal.process_changed"
---- |      "terminal.desktop_notification"
---- |      "terminal.progress_report"
---- |      "terminal.clipboard_written"
---- |      "terminal.program_status_changed"
---- |      "terminal.program_status_removed"
---- |      "terminal.program_resume_changed"
---- |      "session_created"
---- |      "session_destroyed"
---- |      "client_joined"
---- |      "client_left"
---- |      "client_changed"
---- |      "keymap_changed"
---- |      "hosts_changed"
---- |      "tailscale_status_changed"
+---@alias rex.EventName
+--- | string
+--- | "window_created"
+--- | "window_closed"
+--- | "window_label_changed"
+--- | "active_window_changed"
+--- | "block_created"
+--- | "block_closed"
+--- | "session_label_changed"
+--- | "session_view_changed"
+--- | "client_connected"
+--- | "client_disconnected"
+--- | "client_connection_changed"
+--- | "creator_changed"
+--- | "block_event"
+--- | "terminal.child_exited"
+--- | "terminal.pwd_changed"
+--- | "terminal.title_changed"
+--- | "terminal.bell"
+--- | "terminal.process_changed"
+--- | "terminal.desktop_notification"
+--- | "terminal.progress_report"
+--- | "terminal.clipboard_written"
+--- | "terminal.ports_changed"
+--- | "terminal.selection_copied"
+--- | "terminal.size_changed"
+--- | "terminal.url_clicked"
+--- | "terminal.program_status_changed"
+--- | "terminal.program_status_removed"
+--- | "terminal.program_resume_changed"
+--- | "session_created"
+--- | "session_destroyed"
+--- | "client_joined"
+--- | "client_left"
+--- | "client_changed"
+--- | "keymap_changed"
+--- | "hosts_changed"
+--- | "tailscale_status_changed"
 
 ---@class rex.Event: { [string]: any }
 ---@field type          string Terminal events have type block_event.
@@ -308,42 +327,42 @@
 -- Session methods fill session_id from the action or script context.
 -- Other IDs must be supplied explicitly. Remote server handles fill in no IDs.
 ---@class rex.Session
----@field view                  fun(args: rex.session.Args): rex.SessionView?, string?
----@field list_blocks           fun(args: rex.session.Args): rex.session.ListBlocksResult?, string?
----@field list_clients          fun(args: rex.session.Args): rex.session.ListClientsResult?, string?
+---@field view                  fun(args?: rex.session.Args): rex.SessionView?, string?
+---@field list_blocks           fun(args?: rex.session.Args): rex.session.ListBlocksResult?, string?
+---@field list_clients          fun(args?: rex.session.Args): rex.session.ListClientsResult?, string?
 ---@field describe_block        fun(args: rex.session.BlockArgs): rex.session.DescribeBlockResult?, string?
 ---@field new_window            fun(args: rex.session.NewWindowArgs): rex.session.NewWindowResult?, string?
 ---@field new_split             fun(args: rex.session.NewSplitArgs): rex.session.NewSplitResult?, string?
 ---@field new_block             fun(args: rex.session.NewBlockArgs): rex.session.NewBlockResult?, string?
 ---@field new_layer             fun(args: rex.session.NewLayerArgs): rex.session.NewLayerResult?, string?
----@field close_window          fun(args: rex.session.CloseWindowArgs): rex.Revision?, string?
+---@field close_window          fun(args?: rex.session.CloseWindowArgs): rex.Revision?, string?
 ---@field close_layer           fun(args: rex.session.LayerArgs): rex.Revision?, string?
 ---@field move_block            fun(args: rex.session.MoveBlockArgs): rex.session.MoveBlockResult?, string?
 ---@field swap_blocks           fun(args: rex.session.SwapBlocksArgs): rex.Revision?, string?
 ---@field detach_block          fun(args: rex.session.BlockArgs): rex.Revision?, string?
 ---@field float_block           fun(args: rex.session.FloatBlockArgs): rex.session.FloatBlockResult?, string?
----@field zoom_block            fun(args: rex.session.ZoomBlockArgs): rex.session.ZoomBlockResult?, string?
+---@field zoom_block            fun(args?: rex.session.ZoomBlockArgs): rex.session.ZoomBlockResult?, string?
 ---@field resize_pane           fun(args: rex.session.ResizePaneArgs): rex.Revision?, string?
 ---@field resize_layer          fun(args: rex.session.ResizeLayerArgs): rex.Revision?, string?
 ---@field raise_layer           fun(args: rex.session.LayerOrderArgs): rex.Revision?, string?
 ---@field lower_layer           fun(args: rex.session.LayerOrderArgs): rex.Revision?, string?
 ---@field set_layer_state       fun(args: rex.session.SetLayerStateArgs): rex.Revision?, string?
----@field own_block             fun(args: rex.session.OwnBlockArgs): rex.session.BlockOwnersResult?, string?
----@field disown_block          fun(args: rex.session.DisownBlockArgs): rex.session.BlockOwnersResult?, string?
+---@field own_block             fun(args?: rex.session.OwnBlockArgs): rex.session.BlockOwnersResult?, string?
+---@field disown_block          fun(args?: rex.session.DisownBlockArgs): rex.session.BlockOwnersResult?, string?
 ---@field move_window           fun(args: rex.session.MoveWindowArgs): rex.Revision?, string?
 ---@field focus_block           fun(args: rex.session.BlockArgs): rex.Revision?, string?
 ---@field focus_window          fun(args: rex.session.WindowArgs): rex.Revision?, string?
 ---@field focus_direction       fun(args: rex.session.FocusDirectionArgs): rex.Revision?, string?
----@field focus_next_pane       fun(args: rex.session.FocusCycleArgs): rex.Revision?, string?
----@field focus_previous_pane   fun(args: rex.session.FocusCycleArgs): rex.Revision?, string?
----@field focus_next_window     fun(args: rex.session.FocusCycleArgs): rex.Revision?, string?
----@field focus_previous_window fun(args: rex.session.FocusCycleArgs): rex.Revision?, string?
----@field set_label             fun(args: rex.session.SetLabelArgs): rex.Revision?, string?
+---@field focus_next_pane       fun(args?: rex.session.FocusCycleArgs): rex.Revision?, string?
+---@field focus_previous_pane   fun(args?: rex.session.FocusCycleArgs): rex.Revision?, string?
+---@field focus_next_window     fun(args?: rex.session.FocusCycleArgs): rex.Revision?, string?
+---@field focus_previous_window fun(args?: rex.session.FocusCycleArgs): rex.Revision?, string?
+---@field set_label             fun(args?: rex.session.SetLabelArgs): rex.Revision?, string?
 ---@field set_window_label      fun(args: rex.session.SetWindowLabelArgs): rex.Revision?, string?
 ---@field set_block_label       fun(args: rex.session.SetBlockLabelArgs): rex.Revision?, string?
----@field attach                fun(args: rex.session.Args): rex.session.AttachResult?, string?
----@field detach                fun(args: rex.session.Args): table?, string?
----@field help                  fun(args: rex.session.Args): table?, string?
+---@field attach                fun(args?: rex.session.Args): rex.session.AttachResult?, string?
+---@field detach                fun(args?: rex.session.Args): table?, string?
+---@field help                  fun(args?: rex.session.Args): table?, string?
 
 -- Block calls fill session_id and block_id from the current context.
 -- Method parameters go beside the IDs, { block_id = id, data = "hello" },
@@ -365,6 +384,8 @@
 ---@overload fun(creator: "com.superlogical.terminal", method: "program_status", args?: rex.terminal.CallArgs): rex.terminal.ProgramStatusResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "program_resume_records", args?: rex.terminal.CallArgs): rex.terminal.ProgramResumeRecordsResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "list_dir", args?: rex.terminal.ListDirCallArgs | rex.terminal.ListDirCall): rex.terminal.ListDirResult?, string?
+---@overload fun(creator: "com.superlogical.terminal", method: "download_begin", args: rex.terminal.DownloadCallArgs | rex.terminal.DownloadCall): rex.terminal.DownloadResult?, string?
+---@overload fun(creator: "com.superlogical.terminal", method: "upload_begin", args: rex.terminal.UploadCallArgs | rex.terminal.UploadCall): rex.terminal.UploadResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "input_mode", args?: rex.terminal.CallArgs): rex.terminal.InputModeResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "modes", args?: rex.terminal.CallArgs): rex.terminal.ModesResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "ports", args?: rex.terminal.CallArgs): rex.terminal.PortsResult?, string?
@@ -442,8 +463,8 @@
 
 -- Carries the whole new list, so replace the one you hold whatever the reason.
 ---@class rex.terminal.ProgramResumeChangedEvent: rex.Event
----@field records rex.ProgramResumeRecord[] Without command; call program_resume_records for it.
----@field reason  string                    report, clear, rejected, owner_exited, or rules_changed; newer servers may add more.
+---@field records rex.ProgramResumeSummary[] Call program_resume_records for the commands.
+---@field reason  string                     Known reasons include report, clear, rejected, owner_exited, rules_changed, and (on snapshot.2742) detected.
 
 ---@class rex.terminal.ProgressReportEvent: rex.Event
 ---@field state     string
@@ -640,17 +661,20 @@
 ---@field updated_at     string
 ---@field owner?         rex.ProcessOwner
 
--- A command a program reported with OSC 7577 for Rex to start it again after a restart.
----@class rex.ProgramResumeRecord
+---@class rex.ProgramResumeSummary
 ---@field owner             rex.ProcessOwner The name is empty if the process exited before Rex read it.
 ---@field program           string           The command's program, such as claude.
----@field command?          string[]         Can hold a secret, so don't log it. Absent from program_resume_changed.
 ---@field cwd?              string           Absent when unknown; the program then starts where a new shell would.
 ---@field reported_at       string           RFC 3339 timestamp.
+---@field source?           string           Snapshot.2742 sets "detected" for foreground detection and omits it for a program's own report.
 ---@field chosen?           true             The record a restart of the terminal would resume.
 ---@field trusted?          true             A resume rule names the command, so Rex runs it without asking.
 ---@field rule?             string           The rule that trusts the record, such as claude.
 ---@field untrusted_reason? string           Such as no_rule or dir_not_allowed; treat a reason you don't know as untrusted.
+
+---@class rex.ProgramResumeRecord: rex.ProgramResumeSummary
+---@field command           string[] Resume command. Arguments can contain secrets.
+---@field reported_command? string[] Snapshot.2742 includes the original command when it differs from the resume command.
 
 ---@class rex.DirectoryEntry
 ---@field name     string
@@ -666,17 +690,20 @@
 ---@class rex.session.Args
 ---@field session_id? string
 
+---@class rex.session.CreationArgs: rex.session.Args
+---@field idempotency_key? string Snapshot.2742. Up to 128 bytes. Retrying the same method with this key shortly after success returns the original result.
+
 ---@class rex.session.BlockArgs
 ---@field session_id? string
----@field block_id?   string
+---@field block_id    string
 
 ---@class rex.session.WindowArgs
 ---@field session_id? string
----@field window_id?  string
+---@field window_id   string
 
 ---@class rex.session.LayerArgs
 ---@field session_id? string
----@field layer_id?   string
+---@field layer_id    string
 
 ---@class rex.session.FocusCycleArgs
 ---@field session_id? string
@@ -684,12 +711,12 @@
 
 ---@class rex.session.LayerOrderArgs
 ---@field session_id?        string
----@field layer_id?          string
+---@field layer_id           string
 ---@field relative_layer_id? string
 
 ---@class rex.session.SetLayerStateArgs
 ---@field session_id? string
----@field layer_id?   string
+---@field layer_id    string
 ---@field state       "normal" | "minimized" Only a floating layer can be minimized.
 ---@field focus?      boolean                Also raise and focus the layer; needs state "normal".
 
@@ -719,10 +746,9 @@
 ---@field block rex.BlockInfo
 ---@field api?  rex.BlockApi
 
----@class rex.session.NewWindowArgs
----@field session_id?   string
+---@class rex.session.NewWindowArgs: rex.session.CreationArgs
 ---@field window_label? string
----@field layout?       rex.Layout
+---@field layout        rex.Layout
 ---@field focus?        boolean
 
 ---@class rex.session.NewWindowResult
@@ -730,15 +756,14 @@
 ---@field block_ids? string[]
 ---@field revision   integer
 
----@class rex.session.NewSplitArgs
----@field session_id? string
----@field anchor_id?  string
----@field window_id?  string
----@field direction   "horizontal" | "vertical"
----@field side        "before" | "after"
----@field ratio?      number
----@field layout?     rex.Layout
----@field focus?      boolean
+---@class rex.session.NewSplitArgs: rex.session.CreationArgs
+---@field anchor_id? string
+---@field window_id? string
+---@field direction  "horizontal" | "vertical"
+---@field side       "before" | "after"
+---@field ratio?     number
+---@field layout     rex.Layout
+---@field focus?     boolean
 
 ---@class rex.session.NewSplitResult
 ---@field anchor_id? string
@@ -746,22 +771,20 @@
 ---@field split_ids? string[]
 ---@field revision   integer
 
----@class rex.session.NewBlockArgs
----@field session_id? string
----@field flavor      string
----@field options?    any
----@field label?      string
+---@class rex.session.NewBlockArgs: rex.session.CreationArgs
+---@field flavor   string
+---@field options? any
+---@field label?   string
 
 ---@class rex.session.NewBlockResult
 ---@field block_id? string
 ---@field revision  integer
 
----@class rex.session.NewLayerArgs
----@field session_id? string
----@field window_id?  string
----@field bounds      rex.Bounds
----@field layout?     rex.Layout
----@field focus?      boolean
+---@class rex.session.NewLayerArgs: rex.session.CreationArgs
+---@field window_id? string
+---@field bounds     rex.Bounds
+---@field layout     rex.Layout
+---@field focus?     boolean
 
 ---@class rex.session.NewLayerResult
 ---@field layer_id?  string
@@ -774,12 +797,12 @@
 ---@field undoable?   boolean Keep the blocks running for about a minute, so client.undo_close can bring the window back; only for a client attached to the session.
 
 ---@class rex.session.MoveBlockArgs
----@field session_id?      string
----@field block_id?        string
----@field anchor_block_id? string
----@field direction?       "horizontal" | "vertical"
----@field side?            "before" | "after"
----@field ratio?           number
+---@field session_id?     string
+---@field block_id        string
+---@field anchor_block_id string
+---@field direction?      "horizontal" | "vertical"
+---@field side?           "before" | "after"
+---@field ratio?          number
 
 ---@class rex.session.MoveBlockResult
 ---@field created_split_id? string
@@ -787,13 +810,13 @@
 ---@field revision          integer
 
 ---@class rex.session.SwapBlocksArgs
----@field session_id?     string
----@field block_id?       string
----@field other_block_id? string
+---@field session_id?    string
+---@field block_id       string
+---@field other_block_id string
 
 ---@class rex.session.FloatBlockArgs
 ---@field session_id? string
----@field block_id?   string
+---@field block_id    string
 ---@field bounds      rex.Bounds
 
 ---@class rex.session.FloatBlockResult
@@ -812,20 +835,20 @@
 ---@field revision  integer
 
 ---@class rex.session.ResizePaneArgs
----@field session_id?      string
----@field direction        "horizontal" | "vertical"
----@field before_block_id? string
----@field after_block_id?  string
----@field ratio            number
+---@field session_id?     string
+---@field direction       "horizontal" | "vertical"
+---@field before_block_id string
+---@field after_block_id  string
+---@field ratio           number
 
 ---@class rex.session.ResizeLayerArgs
 ---@field session_id? string
----@field layer_id?   string
+---@field layer_id    string
 ---@field bounds      rex.Bounds
 
 ---@class rex.session.MoveWindowArgs
 ---@field session_id?       string
----@field window_id?        string
+---@field window_id         string
 ---@field before_window_id? string
 
 ---@class rex.session.FocusDirectionArgs
@@ -839,12 +862,12 @@
 
 ---@class rex.session.SetWindowLabelArgs
 ---@field session_id? string
----@field window_id?  string
+---@field window_id   string
 ---@field label?      string
 
 ---@class rex.session.SetBlockLabelArgs
 ---@field session_id? string
----@field block_id?   string
+---@field block_id    string
 ---@field label?      string
 
 ---@class rex.session.AttachResult
@@ -928,6 +951,43 @@
 ---@field status    string
 ---@field entries?  rex.DirectoryEntry[]
 ---@field truncated boolean
+
+---@class rex.terminal.DownloadArgs
+---@field ref            string A new lowercase UUID prefixed with "download:".
+---@field path           string Relative paths start in the foreground process's working directory.
+---@field if_none_match? string Version from a previous download of the same path.
+
+---@class rex.terminal.DownloadCallArgs: rex.terminal.CallArgs, rex.terminal.DownloadArgs
+
+---@class rex.terminal.DownloadCall: rex.terminal.CallArgs
+---@field args rex.terminal.DownloadArgs
+
+---@class rex.terminal.DownloadResult
+---@field path           string  Absolute path.
+---@field name           string  Filename.
+---@field size           integer Size in bytes when the file was opened.
+---@field modified_at    string  RFC 3339 timestamp.
+---@field version?       string  Cache this version for a later if_none_match request.
+---@field ticket?        string  Single-use data stream ticket. Absent when not_modified is true.
+---@field expires_in_ms? integer Ticket lifetime.
+---@field not_modified?  boolean True when the cached copy is current.
+
+---@class rex.terminal.UploadArgs
+---@field ref    string  A new lowercase UUID prefixed with "upload:".
+---@field name   string  Filename.
+---@field size   integer Exact size in bytes.
+---@field batch? string  Groups files whose paths Rex pastes together.
+---@field index? integer Zero-based position in the batch.
+---@field count? integer Number of files in the batch. Required with batch.
+
+---@class rex.terminal.UploadCallArgs: rex.terminal.CallArgs, rex.terminal.UploadArgs
+
+---@class rex.terminal.UploadCall: rex.terminal.CallArgs
+---@field args rex.terminal.UploadArgs
+
+---@class rex.terminal.UploadResult
+---@field ticket        string  Single-use data stream ticket.
+---@field expires_in_ms integer Ticket lifetime.
 
 ---@class rex.terminal.ReadCall
 ---@field session_id? string

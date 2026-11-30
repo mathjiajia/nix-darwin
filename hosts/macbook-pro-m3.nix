@@ -1,6 +1,3 @@
 {
-  homebrew.casks = [
-    # AI
-    "llama-app"
-  ];
+  imports = [ ./macbook-common.nix ];
 }

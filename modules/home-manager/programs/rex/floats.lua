@@ -212,7 +212,9 @@ rex.action {
 				if block.creator_name == TERMINAL and block.block_id ~= ctx.block_id then
 					local pane = rex.block.call(TERMINAL, "process", { block_id = block.block_id })
 					local nvim = pane and pane.foreground
-					if nvim and nvim.name == "nvim" then neovims[#neovims + 1] = { block_id = block.block_id, process = nvim } end
+					if nvim and nvim.name == "nvim" then
+						neovims[#neovims + 1] = { block_id = block.block_id, process = nvim }
+					end
 				end
 			end
 		end
@@ -231,12 +233,16 @@ rex.action {
 
 		-- :drop goes to a window that already shows the file.
 		local files = {}
-		for i, file in ipairs(args.files) do files[i] = vim_string(file) end
+		for i, file in ipairs(args.files) do
+			files[i] = vim_string(file)
+		end
 		local command = "drop" .. (args.line and (" +%d"):format(args.line) or "")
 		local expr = ("execute(%s .. ' ' .. join(map([%s], 'fnameescape(v:val)')))")
 			:format(vim_string(command), table.concat(files, ", "))
 		local nvim = target.process
-		local opened = rex.exec({ "sh", "-c", NVIM_REMOTE, "float_edit", tostring(nvim.pid), nvim.path or "nvim", expr }, { timeout = 3 })
+		local opened = rex.exec({ "sh", "-c", NVIM_REMOTE, "float_edit", tostring(nvim.pid), nvim.path or "nvim", expr }, {
+			timeout = 3
+		})
 		if not (opened and opened.ok) then
 			if floating then rex.session.set_layer_state { layer_id = layer.layer_id, state = "normal", focus = true } end
 			error("Neovim did not open the files: " .. (opened and opened.stderr:gsub("%s+$", "") or "it did not start"), 0)

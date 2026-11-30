@@ -1,4 +1,9 @@
-{ lib, hostName, ... }:
+{
+  config,
+  hostName,
+  lib,
+  ...
+}:
 {
   security.pam.services.sudo_local.touchIdAuth = true;
 
@@ -15,8 +20,12 @@
         "/System/Applications/Reminders.app"
         "/System/Applications/Notes.app"
         "/Applications/Drafts.app"
+      ]
+      ++ lib.optionals config.profiles.macbook.enable [
         "/Applications/Due.app"
         "/Applications/Things3.app"
+      ]
+      ++ [
         "/Applications/Visual Studio Code.app"
         "/Applications/Rex.app"
         "/Applications/sioyek.app"
@@ -24,18 +33,16 @@
         "/Applications/PDF Expert.app"
         "/Applications/ChatGPT.app"
         "/Applications/Claude.app"
-      ]
-      ++ lib.optionals (hostName == "macbook-pro-m6") [
         "/Applications/WeChat.app"
-        "/Applications/WhatsApp.app"
       ]
+      ++ lib.optional (hostName == "macbook-pro-m6") "/Applications/WhatsApp.app"
       ++ [
         "/System/Applications/Music.app"
         "/Applications/LaunchBar.app"
         "/System/Applications/App Store.app"
         "/System/Applications/System Settings.app"
-        "/System/Applications/iPhone Mirroring.app"
-      ];
+      ]
+      ++ lib.optional config.profiles.macbook.enable "/System/Applications/iPhone Mirroring.app";
     };
 
     finder = {

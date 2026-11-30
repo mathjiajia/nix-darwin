@@ -1,0 +1,3 @@
+{
+  profiles.macbook.enable = true;
+}

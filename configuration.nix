@@ -1,4 +1,9 @@
-{ inputs, pkgs, hostName, ... }:
+{
+  inputs,
+  pkgs,
+  hostName,
+  ...
+}:
 let
   user = "jia";
 in

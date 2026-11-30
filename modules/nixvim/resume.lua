@@ -32,12 +32,12 @@ local group = vim.api.nvim_create_augroup("rex_resume", {})
 -- A program run while Neovim was suspended may have replaced its record.
 vim.api.nvim_create_autocmd("VimResume", {
 	group = group,
-	callback = function() report(resume_argv) end,
+	callback = function () report(resume_argv) end
 })
 
 vim.api.nvim_create_autocmd("VimLeavePre", {
 	group = group,
-	callback = function()
+	callback = function ()
 		for name in vim.fs.dir(DIR) do
 			local path = DIR .. "/" .. name
 			local stat = vim.uv.fs_stat(path)
@@ -50,5 +50,5 @@ vim.api.nvim_create_autocmd("VimLeavePre", {
 			vim.fn.mkdir(DIR, "p")
 			vim.cmd.mksession({ session, bang = true })
 		end
-	end,
+	end
 })

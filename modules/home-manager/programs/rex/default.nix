@@ -10,7 +10,6 @@ let
     "floats.lua"
     "agents.lua"
     # "ui_bridge.lua"
-    "types.lua"
     ".emmyrc.json"
   ];
   rexProjects = pkgs.fetchFromGitHub {
@@ -20,7 +19,7 @@ let
     hash = "sha256-cm4fUpIu5HSuA230iIVL+TTRX3rL49guJhfBaiakp4E=";
   };
 
-  # Rex.app installs the CLI here and keeps it up to date.
+  # Rex.app installs and updates this CLI.
   rex = "${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
 
   edit = lib.getExe (
@@ -49,10 +48,9 @@ in
   }
   // lib.listToAttrs (map (f: lib.nameValuePair "rex/${f}" { source = ./. + "/${f}"; }) files);
 
-  # When a yazi float closes, float_cd in floats.lua leaves the directory in a
-  # file and sends this shell SIGWINCH. The handler changes directory and
-  # redraws the prompt, keeping whatever is half-typed there. An event handler
-  # can't be an autoloaded function, so it's defined at startup.
+  # When the Yazi float exits, float_cd writes its last directory to a file
+  # and sends SIGWINCH to fish. The handler changes directory and preserves
+  # any text at the prompt. Fish must load the handler before the signal arrives.
   programs.fish.interactiveShellInit =
     # fish
     ''
@@ -65,10 +63,9 @@ in
       end
     '';
 
-  # Files that lazygit and Yazi open go to the Neovim in the same Rex tab,
-  # through edit.sh and float_edit in floats.lua. Without one, or outside Rex,
-  # Neovim starts in their terminal as before. Commit messages still open
-  # there, since Git waits for its editor to exit.
+  # rex-edit opens files in a running Neovim session in the same Rex tab.
+  # If that fails, it starts Neovim in the terminal running lazygit or Yazi.
+  # Git opens commit messages in the terminal and waits for its editor to exit.
   programs.lazygit.settings.os = {
     edit = "${edit} -- {{filename}}";
     editAtLine = "${edit} +{{line}} -- {{filename}}";
@@ -84,8 +81,7 @@ in
     }
   ];
 
-  # Rex doesn't notice when a file that init.lua requires changes, so tell a
-  # running server to read its config again.
+  # Rex needs a reload to pick up changes to the Lua modules that init.lua imports.
   home.activation.rexReload =
     lib.hm.dag.entryAfter [ "linkGeneration" ]
       # sh

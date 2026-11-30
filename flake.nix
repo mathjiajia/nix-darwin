@@ -23,18 +23,20 @@
       ...
     }:
     {
-      darwinConfigurations = inputs.nixpkgs.lib.genAttrs [ "macbook-pro-m3" "macbook-pro-m6" "mac-mini" ] (
-        hostName:
-        nix-darwin.lib.darwinSystem {
-          modules = [
-            ./configuration.nix
-            ./modules/darwin
-            nix-homebrew.darwinModules.nix-homebrew
-            home-manager.darwinModules.home-manager
-            ./hosts/${hostName}.nix
-          ];
-          specialArgs = { inherit inputs hostName; };
-        }
-      );
+      darwinConfigurations =
+        inputs.nixpkgs.lib.genAttrs [ "macbook-pro-m3" "macbook-pro-m6" "mac-mini" ]
+          (
+            hostName:
+            nix-darwin.lib.darwinSystem {
+              modules = [
+                ./configuration.nix
+                ./modules/darwin
+                nix-homebrew.darwinModules.nix-homebrew
+                home-manager.darwinModules.home-manager
+                ./hosts/${hostName}.nix
+              ];
+              specialArgs = { inherit inputs hostName; };
+            }
+          );
     };
 }
