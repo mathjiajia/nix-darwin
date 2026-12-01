@@ -48,40 +48,31 @@
     softtabstop = 2;
     spelllang = "en_gb";
 
-    # Make line numbers default
     relativenumber = true;
     number = true;
     signcolumn = "yes";
 
-    # only one statusline
+    # One status line for all windows.
     laststatus = 3;
     cmdheight = 0;
 
-    # Don't show the mode, since it's already in the status line
+    # The status line shows the mode.
     showmode = false;
 
-    # Enable break indent
     breakindent = true;
-
-    # Save undo history
     undofile = true;
 
-    # Case-insensitive searching UNLESS \C or one or more capital letters in the search term
+    # Searches ignore case unless the pattern has a capital letter or \C.
     ignorecase = true;
     smartcase = true;
 
-    # Decrease update time
     updatetime = 250;
-
-    # Decrease mapped sequence wait time
     # timeout = false;
     # timeoutlen = 300;
 
-    # Configure how new splits should be opened
     splitbelow = true;
     splitright = true;
 
-    # Sets how neovim will display certain whitespace characters in the editor.
     list = true;
     listchars = {
       tab = "▸ ";
@@ -89,17 +80,16 @@
       nbsp = "␣";
     };
 
-    # Preview substitutions live, as you type!
+    # Preview :substitute while typing, with off-screen matches in a split.
     inccommand = "split";
 
-    # Show which line your cursor is on
     # cursorline = true;
     # cursorlineopt = "number";
 
-    # Minimal number of screen lines to keep above and below the cursor.
+    # Keep the cursor line in the middle of the window.
     scrolloff = 999;
 
-    # folding
+    # Open every fold.
     foldlevel = 99;
     foldlevelstart = 99;
     # foldmethod = "expr";

@@ -168,14 +168,14 @@
       action.__raw = "function() Snacks.picker.recent() end";
       options.desc = "[F]ind [r]ecent files";
     }
-    # git: lazygit is Rex's toggle_lazygit float
+    # Git. Rex's toggle_lazygit float runs lazygit.
     {
       mode = "n";
       key = "<leader>gl";
       action.__raw = "function() Snacks.picker.git_log_line() end";
       options.desc = "[G]it [l]og for current line";
     }
-    # buffer
+    # Buffer
     {
       mode = "n";
       key = "<leader>bb";

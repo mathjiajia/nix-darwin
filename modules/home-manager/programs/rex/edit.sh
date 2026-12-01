@@ -1,6 +1,6 @@
 # The editor lazygit and Yazi run: edit.sh [+LINE] [--] FILE...
-# It opens the files in the Neovim of the same Rex tab, through float_edit in
-# floats.lua, or else starts Neovim here as before.
+# From a Rex float, float_edit in floats.lua opens the files in the Neovim of
+# the pane under the float or in a new Neovim pane. Otherwise Neovim starts here.
 line=
 case ${1-} in
 +[0-9]*)
@@ -11,7 +11,7 @@ esac
 if [ "${1-}" = -- ]; then shift; fi
 
 if [ -n "${REX_BLOCK-}" ] && [ $# -gt 0 ]; then
-	# That Neovim has its own working directory.
+	# The Neovim that float_edit uses may have another working directory.
 	files=()
 	for file in "$@"; do
 		case $file in

@@ -35,7 +35,7 @@ in
   # darwin-rebuild and nh pick the configuration with this name.
   networking.localHostName = hostName;
 
-  # run `chsh -s /run`
+  # To make fish the login shell, run `chsh -s /run/current-system/sw/bin/fish`.
   environment.shells = [ pkgs.fish ];
   programs.fish = {
     enable = true;

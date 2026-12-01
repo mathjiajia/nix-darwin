@@ -68,10 +68,10 @@ in
 
           if has_query("highlights") then
             -- Start highlighting after the first screen update, so compiling the
-            -- query doesn't hold up opening the file. Setting b:ts_highlight now
-            -- stops the syntaxset autocmd from loading regex syntax meanwhile,
-            -- and noplainbuffer stops spell from checking every word until
-            -- treesitter marks the @spell regions.
+            -- query doesn't delay opening the file. Until then, b:ts_highlight
+            -- stops the syntaxset autocmd from loading regex syntax. The
+            -- noplainbuffer spell option stops spell from checking every word
+            -- before treesitter marks the @spell regions.
             vim.b[buf].ts_highlight = true
             local spelloptions = vim.bo[buf].spelloptions
             local add_noplainbuffer = not vim.tbl_contains(vim.split(spelloptions, ",", { plain = true }), "noplainbuffer")
@@ -88,7 +88,7 @@ in
               end
             end)
             add_undo_ftplugin(("call v:lua.vim.treesitter.stop(%d) | unlet! b:ts_highlight"):format(buf))
-            -- After stop, which restores the spelloptions saved when highlighting started.
+            -- This runs after stop, which restores the spelloptions saved when highlighting started.
             if add_noplainbuffer then
               add_undo_ftplugin("setlocal spelloptions-=noplainbuffer")
             end

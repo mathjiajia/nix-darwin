@@ -7,7 +7,7 @@
     home-manager.url = "github:nix-community/home-manager";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     rex.url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
-    # homebrew
+    # Homebrew
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
     # Neovim (nixvim)
     nixvim.url = "github:nix-community/nixvim";

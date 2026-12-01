@@ -1,8 +1,8 @@
 -- Route Neovim prompts and previewless pickers through Rex's command palette.
-local max_items = 2000 -- the most Rex lists
+local max_items = 2000 -- Rex lists at most this many items.
 local notice = { title = "Rex UI" }
 
--- The pickers outside Rex, and what they fall back to when Rex can't ask.
+-- Snacks pickers, used outside Rex and when Rex can't show a prompt.
 local snacks = {
 	buffers = function () return Snacks.picker.buffers({ layout = "select" }) end,
 	pickers = function () return Snacks.picker({ layout = "select" }) end,
@@ -29,8 +29,9 @@ local function ask(action, prompt, on_answer, fallback)
 	local function unanswered()
 		return on_answer(nil)
 	end
-	-- What follows each reason Rex gives for returning no value, called with
-	-- Rex's detail. Any other reason, such as no_client, falls back quietly.
+	-- Handlers for the reasons Rex gives when it returns no value. Each gets
+	-- Rex's detail. Any other reason, such as no_client, runs the fallback
+	-- without a warning.
 	local on_reason = {
 		cancelled = unanswered,
 		timeout = unanswered,
@@ -62,8 +63,8 @@ local function ask(action, prompt, on_answer, fallback)
 	end
 end
 
--- Snacks is configured in default.nix to set neither vim.ui handler, so these
--- two stay in place, and Neovim's own are what they fall back to.
+-- default.nix stops Snacks from replacing vim.ui.select and vim.ui.input, so
+-- these are Neovim's own. The Rex versions below fall back to them.
 local select, input = vim.ui.select, vim.ui.input
 
 vim.ui.select = function (items, opts, on_choice)

@@ -21,11 +21,11 @@
       next_state = "<C-i>";
       synctex_under_cursor = "<C-j>";
 
-      # scrolling
+      # Scrolling
       screen_down = "<C-d>";
       screen_up = "<C-u>";
 
-      # page flipping
+      # Page flipping
       next_page = "J";
       previous_page = "K";
     };

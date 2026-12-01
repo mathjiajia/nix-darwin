@@ -1,6 +1,6 @@
 { pkgs, ... }: {
   extraPackages = with pkgs; [
-    # linters
+    # Linters
     commitlint
     shellcheck
   ];
@@ -86,7 +86,7 @@
       command.__raw = ''
         function(args)
         	if args.bang then
-        		-- FormatDisable! will disable formatting just for this buffer
+        		-- FormatDisable! disables formatting only in this buffer.
         		vim.b.disable_autoformat = true
         	else
         		vim.g.disable_autoformat = true

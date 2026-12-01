@@ -5,7 +5,7 @@
     config = {
       cmd = [ "/usr/bin/sourcekit-lsp" ];
       filetypes = [ "swift" ];
-      # Prefer the nearest Xcode project/workspace over nested Swift packages.
+      # Prefer the nearest Xcode project or workspace over nested Swift packages.
       root_dir.__raw = ''
         function(bufnr, on_dir)
         	local function is_xcode(name)

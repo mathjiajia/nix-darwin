@@ -1,4 +1,4 @@
--- agent_send: Neovim pastes text or a file reference into a coding agent's prompt.
+-- Neovim calls agent_send to paste text or a file @-mention into a coding agent's prompt.
 
 local TERMINAL = "com.superlogical.terminal"
 local HOME = os.getenv("HOME")
@@ -142,7 +142,7 @@ rex.action {
 		end
 		paste(ctx.session_id, agent.block_id, text)
 
-		-- The closing picker returns focus to the caller, who then focuses the agent.
+		-- Closing the picker focuses the calling pane, so Neovim focuses the agent after that.
 		if not picked then assert(rex.session.focus_block { block_id = agent.block_id }) end
 		return { sent = true, block_id = agent.block_id, focus_deferred = picked }
 	end

@@ -1,5 +1,5 @@
 {
-  # The Mac mini is used through Rex from the MacBooks.
+  # The MacBooks use the Mac mini through Rex.
   home-manager.users.jia.programs.fish = {
     interactiveShellInit =
       # fish
@@ -12,7 +12,7 @@
       wraps = "codex";
       body = # fish
         ''
-          # Forward clipboard copies to the Rex client.
+          # With SSH_TTY set, Codex copies through OSC 52, which reaches the Rex client.
           if set -q REX_BLOCK; and not set -q SSH_TTY
             env SSH_TTY=rex codex $argv
           else

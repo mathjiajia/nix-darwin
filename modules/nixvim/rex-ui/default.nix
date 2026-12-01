@@ -1,7 +1,7 @@
 {
-  # Stored, not imported, with its Rex side in ui_bridge.lua.
+  # modules/nixvim/default.nix doesn't import this file. Its Rex side is in ui_bridge.lua.
   #
-  # rex-ui shows prompts and preview-less pickers in the Rex command palette,
+  # rex-ui shows prompts and previewless pickers in the Rex command palette,
   # through the ui_pick and ui_input actions in the Rex config's ui_bridge.lua.
   extraFiles."lua/rex-ui/init.lua".source = ./init.lua;
   extraConfigLua = ''

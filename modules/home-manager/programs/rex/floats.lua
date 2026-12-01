@@ -88,7 +88,7 @@ local function register_float(title, command)
 			if close_restored(window, name, command[1]) then
 				window, origin = location(ctx.block_id)
 			end
-			-- The shortcut inside a tool belongs to that float, even if its cwd changed.
+			-- Pressed inside a float, the shortcut toggles that float, even if its cwd changed.
 			if origin and origin.kind == "floating" then
 				for _, block in ipairs(origin.blocks) do
 					if (block.label or ""):match("^[^ ]+") == name then return toggle_layer(window, origin) end
@@ -140,7 +140,7 @@ rex.action {
 	name = "float_cd",
 	title = "Change Directory under Float",
 	category = "Floats",
-	description = "Hides an exiting float and passes the directory to the Fish shell below it.",
+	description = "Hides an exiting float and passes the directory to the fish shell below it.",
 	args = { dir = "string" },
 	run = function (ctx, args)
 		local window, layer = location(ctx.block_id)
@@ -155,7 +155,7 @@ rex.action {
 		local shell = pane and pane.foreground
 		if not shell or shell.name ~= "fish" or shell.cwd == args.dir then return { changed = false } end
 
-		-- Publish the whole path before waking the Fish handler in default.nix.
+		-- Write the whole path to the file before signaling the fish handler in default.nix.
 		local sent = assert(rex.exec({
 				"sh",
 				"-ec",
@@ -182,8 +182,8 @@ rex.action {
 	end
 }
 
--- Neovim runs as a screen process, which Rex reports as the foreground, and a
--- server child that owns the socket at Neovim's default address.
+-- Neovim runs as two processes. Rex reports the TUI as the foreground process,
+-- and its child, the server, owns the socket at Neovim's default address.
 local NVIM_REMOTE = [[
 	server=$(pgrep -P "$1" -x nvim | head -n 1)
 	for socket in "${TMPDIR:-/tmp}"/nvim."$(id -un)"/*/nvim."${server:-$1}".0; do
@@ -201,34 +201,43 @@ rex.action {
 	name = "float_edit",
 	title = "Edit in Neovim under Float",
 	category = "Floats",
-	description = "Opens files in a Neovim in the same tab, hides the float it runs in, and focuses Neovim. Fails, changing nothing, when there is no Neovim to open them in.",
+	description = "Hides the float and opens files in the Neovim of the pane that opened it, or in a new Neovim pane, then focuses Neovim. Outside a float, it fails and changes nothing.",
 	args = { files = "array", line = "integer?" },
 	run = function (ctx, args)
 		if #args.files == 0 then error("there are no files to open", 0) end
-		local window, layer = location(ctx.block_id)
-		local neovims = {}
-		for _, tiled in ipairs(window.layers or {}) do
-			for _, block in ipairs(tiled.kind ~= "floating" and tiled.blocks or {}) do
-				if block.creator_name == TERMINAL and block.block_id ~= ctx.block_id then
-					local pane = rex.block.call(TERMINAL, "process", { block_id = block.block_id })
-					local nvim = pane and pane.foreground
-					if nvim and nvim.name == "nvim" then
-						neovims[#neovims + 1] = { block_id = block.block_id, process = nvim }
-					end
-				end
-			end
-		end
-		if #neovims == 0 then error("there is no Neovim in this tab", 0) end
-
-		-- Of several, take the Neovim that hiding the float gives the focus back to.
-		local floating = layer and layer.kind == "floating"
-		if floating and layer.state ~= "minimized" then
+		local _, layer = location(ctx.block_id)
+		if not (layer and layer.kind == "floating") then error("not in a float", 0) end
+		if layer.state ~= "minimized" then
 			assert(rex.session.set_layer_state { layer_id = layer.layer_id, state = "minimized" })
 		end
-		local under = floating and location(ctx.block_id).focused_block_id
-		local target = neovims[1]
-		for _, nvim in ipairs(neovims) do
-			if nvim.block_id == under then target = nvim end
+		local function fail(message)
+			rex.session.set_layer_state { layer_id = layer.layer_id, state = "normal", focus = true }
+			error(message, 0)
+		end
+
+		-- Hiding the float gives the focus back to the pane that opened it.
+		local under = location(ctx.block_id).focused_block_id
+		local pane = under and rex.block.call(TERMINAL, "process", { block_id = under })
+		local nvim = pane and pane.foreground
+		if not (nvim and nvim.name == "nvim") then
+			local command = { "nvim" }
+			if args.line then command[#command + 1] = ("+%d"):format(args.line) end
+			command[#command + 1] = "--"
+			for _, file in ipairs(args.files) do
+				command[#command + 1] = file
+			end
+			local result, err = rex.session.new_split {
+				anchor_id = under,
+				direction = "horizontal",
+				side = "after",
+				focus = true,
+				layout = rex.layout.block {
+					flavor = TERMINAL .. ".shell",
+					options = { command = command, cwd = pane_cwd(ctx.block_id) }
+				}
+			}
+			if not result then fail("Neovim did not start: " .. tostring(err)) end
+			return { opened = true, block_id = result.block_ids[1] }
 		end
 
 		-- :drop goes to a window that already shows the file.
@@ -239,15 +248,13 @@ rex.action {
 		local command = "drop" .. (args.line and (" +%d"):format(args.line) or "")
 		local expr = ("execute(%s .. ' ' .. join(map([%s], 'fnameescape(v:val)')))")
 			:format(vim_string(command), table.concat(files, ", "))
-		local nvim = target.process
 		local opened = rex.exec({ "sh", "-c", NVIM_REMOTE, "float_edit", tostring(nvim.pid), nvim.path or "nvim", expr }, {
 			timeout = 3
 		})
 		if not (opened and opened.ok) then
-			if floating then rex.session.set_layer_state { layer_id = layer.layer_id, state = "normal", focus = true } end
-			error("Neovim did not open the files: " .. (opened and opened.stderr:gsub("%s+$", "") or "it did not start"), 0)
+			fail("Neovim did not open the files: " .. (opened and opened.stderr:gsub("%s+$", "") or "it did not start"))
 		end
-		assert(rex.session.focus_block { block_id = target.block_id })
-		return { opened = true, block_id = target.block_id }
+		assert(rex.session.focus_block { block_id = under })
+		return { opened = true, block_id = under }
 	end
 }

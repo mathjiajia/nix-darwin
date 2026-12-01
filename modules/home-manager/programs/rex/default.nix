@@ -9,6 +9,7 @@ let
   files = [
     "floats.lua"
     "agents.lua"
+    "codex-resume.sh"
     # "ui_bridge.lua"
     ".emmyrc.json"
   ];
@@ -63,8 +64,9 @@ in
       end
     '';
 
-  # rex-edit opens files in a running Neovim session in the same Rex tab.
-  # If that fails, it starts Neovim in the terminal running lazygit or Yazi.
+  # From a floating lazygit or Yazi, rex-edit opens files in the Neovim of the
+  # pane under the float, or in a new Neovim pane. Otherwise it starts Neovim in
+  # the terminal running lazygit or Yazi.
   # Git opens commit messages in the terminal and waits for its editor to exit.
   programs.lazygit.settings.os = {
     edit = "${edit} -- {{filename}}";

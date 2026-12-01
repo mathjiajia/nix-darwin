@@ -1,7 +1,7 @@
--- Stored, not loaded, with its Neovim side in modules/nixvim/rex-ui.
+-- init.lua doesn't load this file. Its Neovim side is in modules/nixvim/rex-ui.
 --
--- Server actions let rex do show Neovim's prompts. Call rex.ui directly
--- from run so Rex can suspend the action while the palette is open.
+-- Neovim runs `rex do ui_pick` and `rex do ui_input` to show its prompts in Rex.
+-- run calls rex.ui directly so Rex can suspend the action while the palette is open.
 local has_ui, ui = pcall(function () return rex.ui end)
 if not has_ui or ui == nil then
 	return

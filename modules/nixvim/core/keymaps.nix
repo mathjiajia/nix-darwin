@@ -1,6 +1,5 @@
 {
   keymaps = [
-    # better up and down
     {
       mode = [
         "n"

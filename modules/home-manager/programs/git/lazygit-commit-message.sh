@@ -9,7 +9,7 @@ if git diff --cached --quiet; then
 	exit 1
 fi
 
-# File summary covers everything staged; the patch skips lockfile/PDF noise.
+# The summary lists every staged file. The patch leaves out lockfiles and PDFs.
 summary=$(git --no-pager diff --cached --no-color --no-ext-diff --no-textconv --stat=120)
 diff=$(
 	git --no-pager diff --cached --no-color --no-ext-diff --no-textconv -U1 -- . \
@@ -87,7 +87,7 @@ if ! response=$(
 	exit 1
 fi
 
-# Strip Markdown fences and headings: git would drop "#" lines as comments.
+# Remove Markdown fences and heading markers. Git drops lines that start with "#" as comments.
 jq -r "$text" <<<"$response" |
 	sed -e '/^```/d' -e 's/^#\{1,6\} //' >"$message"
 
