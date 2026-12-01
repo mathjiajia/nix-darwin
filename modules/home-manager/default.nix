@@ -22,7 +22,7 @@
   xdg.enable = true;
 
   home = {
-    stateVersion = "26.11";
+    stateVersion = "27.05";
     sessionPath = [ "/Library/TeX/texbin" ];
     sessionVariables = {
       MANPAGER = "nvim +Man!";
