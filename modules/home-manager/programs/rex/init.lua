@@ -18,8 +18,6 @@ rex.set("resume.trust.nvim", {
 	command = { "nvim", "-S", rex.match.under("~/.local/state/nvim/sessions") }
 })
 
--- require("ui_bridge") -- stored with Neovim's rex-ui
-
 -- >>> leaf >>>
 dofile("/Users/jia/.config/rex/plugins/leaf/init.lua").setup({ bin = { "/Users/jia/.local/bin/leaf" } })
 -- <<< leaf <<<

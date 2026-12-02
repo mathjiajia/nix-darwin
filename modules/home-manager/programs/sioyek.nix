@@ -22,8 +22,14 @@
       synctex_under_cursor = "<C-j>";
 
       # Scrolling
-      screen_down = "<C-d>";
-      screen_up = "<C-u>";
+      screen_down = [
+        "d"
+        "<C-d>"
+      ];
+      screen_up = [
+        "u"
+        "<C-u>"
+      ];
 
       # Page flipping
       next_page = "J";

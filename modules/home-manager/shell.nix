@@ -5,7 +5,6 @@
     atuin = {
       enable = true;
       daemon.enable = true;
-      # flags = [ "--bind-ai-resume" ]; seems auto?
       settings = {
         auto_sync = true;
         enter_accept = true;

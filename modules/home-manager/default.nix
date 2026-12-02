@@ -42,12 +42,7 @@
 
       # Language servers
       emmylua-ls
-      # Use the prebuilt runtime to avoid compiling .NET on Darwin.
-      (marksman.override {
-        dotnetCorePackages = dotnetCorePackages // {
-          runtime_9_0 = dotnetCorePackages.runtime_9_0-bin;
-        };
-      })
+      marksman
       matlab-language-server
       nixd
       pyrefly

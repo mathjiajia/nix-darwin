@@ -9,9 +9,8 @@ let
   files = [
     "floats.lua"
     "agents.lua"
-    "codex-resume.sh"
-    # "ui_bridge.lua"
     ".emmyrc.json"
+    "codex-resume.sh"
   ];
   rexProjects = pkgs.fetchFromGitHub {
     owner = "almonk";
