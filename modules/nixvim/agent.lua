@@ -19,14 +19,12 @@ local function rex(args, stdin, on_success)
 	)
 end
 
--- The agent reads the file from disk, and formatting could move the lines.
+-- The agent reads the file from disk. Saving runs the formatter, which can move lines,
+-- so read line numbers after saving: the cursor and the selection move with their text.
 local function saved_file()
 	local name = vim.api.nvim_buf_get_name(0)
 	if name == "" or vim.bo.buftype ~= "" then return nil, "This buffer has no file" end
-	local autoformat = vim.b.disable_autoformat
-	vim.b.disable_autoformat = true
 	local saved, err = pcall(vim.api.nvim_command, "silent update")
-	vim.b.disable_autoformat = autoformat
 	if not saved then return nil, "Could not save the buffer: " .. tostring(err) end
 	return vim.uv.fs_realpath(name)
 end
@@ -47,15 +45,15 @@ local function send(args)
 end
 
 local function send_lines(pick)
-	local first, last = vim.fn.line("v"), vim.fn.line(".")
-	if first > last then
-		first, last = last, first
+	local first, last = ".", "."
+	if vim.fn.mode():find("^[vV\22]") then
+		vim.cmd.normal({ vim.keycode("<Esc>"), bang = true })
+		first, last = "'<", "'>"
 	end
-	if vim.fn.mode():find("^[vV\22]") then vim.cmd.normal({ vim.keycode("<Esc>"), bang = true }) end
 	local file, err = saved_file()
 	if not file then return notify(err) end
 	if pick then agent = nil end
-	send({ file = file, line_start = first, line_end = last })
+	send({ file = file, line_start = vim.fn.line(first), line_end = vim.fn.line(last) })
 end
 
 local function describe(diagnostic)
@@ -66,12 +64,13 @@ local function describe(diagnostic)
 end
 
 local function send_diagnostics()
-	local row = vim.fn.line(".")
-	local diagnostics = vim.diagnostic.get(0, { lnum = row - 1 })
+	-- Diagnostics stay on their old lines when the formatter moves text, so read them before saving.
+	local diagnostics = vim.diagnostic.get(0, { lnum = vim.fn.line(".") - 1 })
 	if #diagnostics == 0 then return notify("No diagnostics on this line") end
+	local text = table.concat(vim.tbl_map(describe, diagnostics), "\n") .. "\n"
 	local file, err = saved_file()
 	if not file then return notify(err) end
-	local text = table.concat(vim.tbl_map(describe, diagnostics), "\n") .. "\n"
+	local row = vim.fn.line(".")
 	send({ file = file, line_start = row, line_end = row, text = text })
 end
 

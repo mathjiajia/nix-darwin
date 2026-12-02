@@ -50,7 +50,7 @@ in
   // lib.listToAttrs (map (f: lib.nameValuePair "rex/${f}" { source = ./. + "/${f}"; }) files);
 
   # From a floating lazygit or Yazi, rex-edit opens files in the Neovim of the
-  # pane under the float, or in a new Neovim pane, and closes the float.
+  # pane under the float, or in a new Neovim pane, and hides the float.
   # Otherwise it starts Neovim in the terminal running lazygit or Yazi.
   # Git opens commit messages in the terminal and waits for its editor to exit.
   programs.lazygit.settings.os = {

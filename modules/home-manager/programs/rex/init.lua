@@ -3,11 +3,11 @@
 rex.bind("cmd+`", "client.visibility.toggle")
 rex.bind("ctrl+`", "client.quick_terminal.toggle")
 
--- Floating lazygit, Yazi and btop terminals.
+-- Toggles for floating lazygit, Yazi and btop terminals.
 require("floats")
-rex.bind("ctrl+cmd+g", "float_lazygit")
-rex.bind("ctrl+cmd+y", "float_yazi")
-rex.bind("ctrl+cmd+b", "float_btop")
+rex.bind("ctrl+cmd+g", "toggle_lazygit")
+rex.bind("ctrl+cmd+y", "toggle_yazi")
+rex.bind("ctrl+cmd+b", "toggle_btop")
 
 -- Neovim calls agent_send to paste a file and line range, and any diagnostics, into the agent in another pane.
 require("agents")

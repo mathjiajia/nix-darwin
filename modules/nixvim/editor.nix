@@ -168,7 +168,7 @@
       action.__raw = "function() Snacks.picker.recent() end";
       options.desc = "[F]ind [r]ecent files";
     }
-    # Git. Rex's float_lazygit float runs lazygit.
+    # Git. Rex's toggle_lazygit float runs lazygit.
     {
       mode = "n";
       key = "<leader>gl";

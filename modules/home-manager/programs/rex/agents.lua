@@ -16,7 +16,7 @@ end
 
 local function mention(file, cwd, first, last)
 	if cwd and file:sub(1, #cwd + 1) == cwd .. "/" then file = file:sub(#cwd + 2) end
-	local reference = file .. "#L" .. first .. (last ~= first and "-" .. last or "")
+	local reference = file .. "#L" .. first .. (last and last ~= first and "-" .. last or "")
 	return "@" .. (reference:find("%s") and '"' .. reference .. '"' or reference) .. " "
 end
 
@@ -25,7 +25,7 @@ rex.action {
 	title = "Send to Agent…",
 	description = "Pastes an @-mention of a file's lines, then any text, into a coding agent's prompt and focuses the agent",
 	category = "Agents",
-	args = { file = "string", line_start = "integer", line_end = "integer", text = "string?", to = "string?" },
+	args = { file = "string", line_start = "integer", line_end = "integer?", text = "string?", to = "string?" },
 	run = function (ctx, args)
 		local agents, items = {}, {}
 		for _, block in ipairs(assert(rex.session.list_blocks {}).blocks or {}) do
