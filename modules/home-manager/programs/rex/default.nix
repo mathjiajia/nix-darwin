@@ -19,8 +19,9 @@ let
     hash = "sha256-cm4fUpIu5HSuA230iIVL+TTRX3rL49guJhfBaiakp4E=";
   };
 
-  # Rex.app installs and updates this CLI.
-  rex = "${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
+  # Rex.app installs and updates this CLI. Only Rex panes have it on PATH, and
+  # the activation script below sets its own PATH.
+  rex ="${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
 
   edit = lib.getExe (
     pkgs.writeShellApplication {
@@ -48,24 +49,9 @@ in
   }
   // lib.listToAttrs (map (f: lib.nameValuePair "rex/${f}" { source = ./. + "/${f}"; }) files);
 
-  # When the Yazi float exits, float_cd writes its last directory to a file
-  # and sends SIGWINCH to fish. The handler changes directory and preserves
-  # any text at the prompt. Fish must load the handler before the signal arrives.
-  programs.fish.interactiveShellInit =
-    # fish
-    ''
-      function __rex_float_cd --on-signal SIGWINCH
-        set -l file $HOME/.cache/rex/float-cd.$fish_pid
-        test -r $file; or return
-        read --null --local dir <$file
-        rm -f $file
-        test -n "$dir"; and builtin cd -- $dir; and commandline -f repaint
-      end
-    '';
-
   # From a floating lazygit or Yazi, rex-edit opens files in the Neovim of the
-  # pane under the float, or in a new Neovim pane. Otherwise it starts Neovim in
-  # the terminal running lazygit or Yazi.
+  # pane under the float, or in a new Neovim pane, and closes the float.
+  # Otherwise it starts Neovim in the terminal running lazygit or Yazi.
   # Git opens commit messages in the terminal and waits for its editor to exit.
   programs.lazygit.settings.os = {
     edit = "${edit} -- {{filename}}";

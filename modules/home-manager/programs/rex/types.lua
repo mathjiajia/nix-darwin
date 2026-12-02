@@ -4,7 +4,7 @@
 -- Lua API: https://www.superlogical.com/rex/docs/reference/lua
 -- Custom UI: https://www.superlogical.com/rex/docs/customize/custom-ui
 -- Resume rules: https://www.superlogical.com/rex/docs/customize/resume-rules
--- Checked against Rex preview.25 (API 24) and snapshot.2742 (API 27).
+-- Checked against Rex preview.26 (API 29).
 
 ---@class rex: rex.Server
 ---@field bind        fun(key: string, action: string | rex.KeyHandler, args?: table)                              Config only; named actions are bound at load time.
@@ -13,7 +13,7 @@
 ---@field bindings    fun(filter?: { key?: string, mode?: string, action?: string }): rex.Binding[]                Config at load time.
 ---@field modes       fun(): rex.Mode[]                                                                            Config at load time.
 ---@field action      fun(action: rex.Action)                                                                      Define an action while loading a config or script.
----@field invoke      fun(name: string, args?: table): any, string?                                                Run an action; the second result is an error message.
+---@field invoke      fun(name: string, args?: table): any, string?                                                Run an action; the second result is an error message. Calls nest up to 16 deep.
 ---@field client      rex.Client
 ---@field ui          rex.Ui                                                                                       Prompts in the command palette; needs API revision 17.
 ---@field layout      rex.LayoutBuilder
@@ -21,7 +21,7 @@
 ---@field set         fun(key: string, value: rex.SettingValue)                                                    Config at load time; an unknown key is a warning. Checked but ignored in scripts.
 ---@field match       rex.Match                                                                                    Argument matchers for resume rules.
 ---@field servers     fun(): string[]
----@field server      fun(label: string): rex.Server                                                               Remote calls need explicit session and block IDs.
+---@field server      fun(label: string): rex.Server                                                               Remote calls need explicit session and block IDs. An unknown label raises an error.
 ---@field exec        rex.Exec
 ---@field json        rex.Json
 ---@field log         fun(level_or_message: rex.LogLevel | string, message?: string)                               With one argument, the level is info.
@@ -41,7 +41,7 @@
 ---@field call    fun(method: string, args?: table): table?, string? Any server method, such as session.transfer_window, which rex.session lacks. API failures return nil and an error message.
 
 ---@class rex.Client
----@field queue fun(name: string, args?: table) In a config action, runs after the action succeeds; immediate in scripts.
+---@field queue fun(name: string, args?: table) In a config action, runs after the action succeeds; immediate in scripts. Raises an error when no client can be asked.
 
 -- Prompts work only inside an action's run function and functions it calls directly.
 -- In key-bound functions, rex.on handlers, top-level config, pcall or xpcall,
@@ -167,29 +167,30 @@
 ---@class rex.Match
 ---@field uuid  rex.PrefixMatcher             A UUID.
 ---@field id    rex.PrefixMatcher             1 to 128 letters, digits, and underscores.
----@field name  rex.PrefixMatcher             Snapshot.2742. A name such as deploy/web.
----@field any   rex.Matcher                   Snapshot.2742. One nonempty argument that does not start with a dash. Requires detect = true.
+---@field name  rex.PrefixMatcher             1 to 255 letters, digits, and _ . - @ : /, such as deploy/web. Never a flag or a path.
+---@field any   rex.Matcher                   One nonempty argument that does not start with a dash. Requires detect = true.
 ---@field under fun(dir: string): rex.Matcher Matches paths below dir, which must be absolute or start with ~. Detection resolves relative paths from the program's working directory.
 
 ---@class rex.Matcher
 
--- On snapshot.2742 these matchers can also take a literal prefix.
+-- Called with options, these matchers also take fixed text right before the value,
+-- such as rex.match.uuid { prefix = "T-" }.
 ---@class rex.PrefixMatcher: rex.Matcher
 ---@overload fun(options?: { prefix?: string }): rex.Matcher
 
 ---@class rex.resume.Rule
----@field command (string | string[] | rex.Matcher)[] Program name or absolute path, then literals, alternatives, or matchers. Snapshot.2742 also accepts alternatives for the program.
+---@field command (string | string[] | rex.Matcher)[] Program name or absolute path, or a list of names, then literals, alternatives, or matchers.
 ---@field flags?  table<string, rex.resume.Flag>      Flags Rex accepts on the original command line.
----@field dir?    string | string[] | false           Allowed directories and their descendants. Snapshot.2742 accepts false to remove the restriction.
----@field detect? boolean                             Snapshot.2742. Recognize a foreground program that does not report a resume command.
----@field run?    string[]                            Snapshot.2742. Literal command to run when a detected program resumes. Requires detect = true.
----@field except? string | string[] | false           Snapshot.2742. Reject these first positional arguments after skipping flags and their values. Requires flags when set.
+---@field dir?    string | string[] | false           Allowed directories and their descendants; false removes the restriction.
+---@field detect? boolean                             Recognize a foreground program that does not report a resume command.
+---@field run?    string[]                            Literal command to run when a detected program resumes. Requires detect = true.
+---@field except? string | string[] | false           Reject these first positional arguments after skipping flags and their values. Requires flags when set.
 
--- "keep" and "drop" control whether the flag is replayed. Snapshot.2742 also
--- accepts "refuse" to reject the command line and action as a named field.
+-- "keep" and "drop" control whether the flag is replayed. "refuse", like false,
+-- stops a program started with the flag from resuming. A table can name the word as action.
 ---@alias rex.resume.FlagAction "keep" | "drop" | "refuse"
 ---@alias rex.resume.Flag false | rex.resume.FlagAction | rex.resume.FlagWithValues | { action: rex.resume.FlagAction, values?: rex.resume.FlagValues }
----@alias rex.resume.FlagValues 1 | "optional" | "many" | "none"                                                                                        Explicit "none" requires snapshot.2742.
+---@alias rex.resume.FlagValues 1 | "optional" | "many" | "none"                                                                                        "none" is the same as giving no values.
 
 ---@class rex.resume.FlagWithValues
 ---@field [1]     rex.resume.FlagAction
@@ -464,7 +465,7 @@
 -- Carries the whole new list, so replace the one you hold whatever the reason.
 ---@class rex.terminal.ProgramResumeChangedEvent: rex.Event
 ---@field records rex.ProgramResumeSummary[] Call program_resume_records for the commands.
----@field reason  string                     Known reasons include report, clear, rejected, owner_exited, rules_changed, and (on snapshot.2742) detected.
+---@field reason  string                     Known reasons include report, clear, rejected, owner_exited, rules_changed, and detected.
 
 ---@class rex.terminal.ProgressReportEvent: rex.Event
 ---@field state     string
@@ -666,7 +667,7 @@
 ---@field program           string           The command's program, such as claude.
 ---@field cwd?              string           Absent when unknown; the program then starts where a new shell would.
 ---@field reported_at       string           RFC 3339 timestamp.
----@field source?           string           Snapshot.2742 sets "detected" for foreground detection and omits it for a program's own report.
+---@field source?           string           "detected" when a detect rule found the program; absent for a program's own report.
 ---@field chosen?           true             The record a restart of the terminal would resume.
 ---@field trusted?          true             A resume rule names the command, so Rex runs it without asking.
 ---@field rule?             string           The rule that trusts the record, such as claude.
@@ -674,7 +675,7 @@
 
 ---@class rex.ProgramResumeRecord: rex.ProgramResumeSummary
 ---@field command           string[] Resume command. Arguments can contain secrets.
----@field reported_command? string[] Snapshot.2742 includes the original command when it differs from the resume command.
+---@field reported_command? string[] The reported command, when it differs from the resume command. It can hold a secret.
 
 ---@class rex.DirectoryEntry
 ---@field name     string
@@ -691,7 +692,7 @@
 ---@field session_id? string
 
 ---@class rex.session.CreationArgs: rex.session.Args
----@field idempotency_key? string Snapshot.2742. Up to 128 bytes. Retrying the same method with this key shortly after success returns the original result.
+---@field idempotency_key? string Up to 128 bytes. Retrying the same method with this key shortly after success returns the original result.
 
 ---@class rex.session.BlockArgs
 ---@field session_id? string

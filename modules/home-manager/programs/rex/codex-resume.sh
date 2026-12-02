@@ -29,4 +29,4 @@ done
 body="pid=$pid:time=$(date +%s):argv=$argv"
 # printf is a shell builtin, so the token stays out of the process list.
 mac=$(printf '%s:%s' "$body" "$token" | shasum -a 256)
-printf '\033]7577;%s:mac=%s\033\\' "$body" "${mac%% *}" >"$tty"
+printf '\033]7577;%s:mac=%s\033\134' "$body" "${mac%% *}" >"$tty"
