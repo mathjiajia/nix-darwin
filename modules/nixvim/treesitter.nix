@@ -48,16 +48,12 @@ in
           local buf = args.buf
           local filetype = vim.bo[buf].filetype
           local lang = vim.treesitter.language.get_lang(filetype)
-          if not lang then
-            return
-          end
-          local has_parser = vim.treesitter.language.add(lang)
-          if not has_parser then
+          if not (lang and vim.treesitter.language.add(lang)) then
             return
           end
 
-          -- Look for query files without compiling them; compiling the latex
-          -- highlights query alone takes over 100 ms.
+          -- Unlike vim.treesitter.query.get, this doesn't compile the query,
+          -- which takes over 100 ms for latex highlights.
           local function has_query(query_name)
             return #vim.treesitter.query.get_files(lang, query_name) > 0
           end
@@ -66,19 +62,18 @@ in
             vim.b.undo_ftplugin = (vim.b.undo_ftplugin and vim.b.undo_ftplugin .. " | " or "") .. command
           end
 
-          if has_query("highlights") then
-            -- Start highlighting after the first screen update, so compiling the
-            -- query doesn't delay opening the file. Until then, b:ts_highlight
-            -- stops the syntaxset autocmd from loading regex syntax. The
-            -- noplainbuffer spell option stops spell from checking every word
-            -- before treesitter marks the @spell regions.
-            vim.b[buf].ts_highlight = true
-            local spelloptions = vim.bo[buf].spelloptions
-            local add_noplainbuffer = not vim.tbl_contains(vim.split(spelloptions, ",", { plain = true }), "noplainbuffer")
-            if add_noplainbuffer then
-              vim.bo[buf].spelloptions = spelloptions == "" and "noplainbuffer" or spelloptions .. ",noplainbuffer"
+          local function add_spelloption(option)
+            local options = vim.split(vim.bo[buf].spelloptions, ",", { plain = true, trimempty = true })
+            if vim.tbl_contains(options, option) then
+              return false
             end
-            vim.schedule(function()
+            table.insert(options, option)
+            vim.bo[buf].spelloptions = table.concat(options, ",")
+            return true
+          end
+
+          if has_query("highlights") then
+            vim.schedule(function() -- after the first screen update, so opening the file isn't delayed
               if
                 vim.api.nvim_buf_is_valid(buf)
                 and vim.bo[buf].filetype == filetype
@@ -87,10 +82,12 @@ in
                 vim.treesitter.start(buf, lang)
               end
             end)
+            -- Until then, load no regex syntax, and spell-check no words outside @spell regions.
+            vim.b[buf].ts_highlight = true
+            local added_noplainbuffer = add_spelloption("noplainbuffer")
             add_undo_ftplugin(("call v:lua.vim.treesitter.stop(%d) | unlet! b:ts_highlight"):format(buf))
-            -- This runs after stop, which restores the spelloptions saved when highlighting started.
-            if add_noplainbuffer then
-              add_undo_ftplugin("setlocal spelloptions-=noplainbuffer")
+            if added_noplainbuffer then
+              add_undo_ftplugin("setlocal spelloptions-=noplainbuffer") -- after stop, which restores spelloptions
             end
           end
 

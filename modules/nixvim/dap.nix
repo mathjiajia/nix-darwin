@@ -77,38 +77,38 @@
     {
       mode = "n";
       key = "<leader>dc";
-      action.__raw = "function() dap.continue() end";
+      action.__raw = "function() require('dap').continue() end";
       options.desc = "Start or [c]ontinue [d]ebugging";
     }
     {
       mode = "n";
       key = "<leader>dn";
-      action.__raw = "function() dap.step_over() end";
+      action.__raw = "function() require('dap').step_over() end";
       options.desc = "Step over to the [n]ext line";
     }
     {
       mode = "n";
       key = "<leader>di";
-      action.__raw = "function() dap.step_into() end";
+      action.__raw = "function() require('dap').step_into() end";
       options.desc = "Step [i]nto";
     }
     {
       mode = "n";
       key = "<leader>do";
-      action.__raw = "function() dap.step_out() end";
+      action.__raw = "function() require('dap').step_out() end";
       options.desc = "Step [o]ut";
     }
     {
       mode = "n";
       key = "<leader>dt";
-      action.__raw = "function() dap.terminate() end";
+      action.__raw = "function() require('dap').terminate() end";
       options.desc = "[T]erminate [d]ebug session";
     }
 
     {
       mode = "n";
       key = "<leader>db";
-      action.__raw = "function() dap.toggle_breakpoint() end";
+      action.__raw = "function() require('dap').toggle_breakpoint() end";
       options.desc = "Toggle [b]reakpoint";
     }
     {
@@ -120,7 +120,7 @@
         		if not input or input == "" then
         			return vim.notify("No condition provided", vim.log.levels.WARN)
         		end
-        		return dap.set_breakpoint(input)
+        		return require('dap').set_breakpoint(input)
         	end)
         end
       '';
@@ -129,13 +129,13 @@
     {
       mode = "n";
       key = "<leader>dl";
-      action.__raw = "function() dap.run_last() end";
+      action.__raw = "function() require('dap').run_last() end";
       options.desc = "Run [l]ast [d]ebug configuration";
     }
     {
       mode = "n";
       key = "<leader>dr";
-      action.__raw = "function() dap.repl.toggle() end";
+      action.__raw = "function() require('dap').repl.toggle() end";
       options.desc = "Toggle [d]ebug [R]EPL";
     }
     {
@@ -151,7 +151,7 @@
     {
       mode = "n";
       key = "<leader>du";
-      action.__raw = "function() dapui.toggle({ reset = true }) end";
+      action.__raw = "function() require('dapui').toggle({ reset = true }) end";
       options.desc = "Toggle [d]ebugger [U]I";
     }
     {
@@ -160,7 +160,7 @@
         "x"
       ];
       key = "<leader>de";
-      action.__raw = "function() dapui.eval() end";
+      action.__raw = "function() require('dapui').eval() end";
       options.desc = "[E]valuate expression";
     }
   ];

@@ -2,23 +2,18 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 provider=${1:-anthropic}
-max_diff_chars=12000
+max_patch_chars=12000
 
 if git diff --cached --quiet; then
 	echo 'Stage changes before generating a commit message.' >&2
 	exit 1
 fi
 
-# The summary lists every staged file. The patch leaves out lockfiles and PDFs.
-summary=$(git --no-pager diff --cached --no-color --no-ext-diff --no-textconv --stat=120)
-diff=$(
-	git --no-pager diff --cached --no-color --no-ext-diff --no-textconv -U1 -- . \
-		':(exclude)*.lock' ':(exclude)*-lock.json' ':(exclude)*.pdf'
-)
-
-# Cap only the patch so every staged file stays visible in the summary.
-if [ "${#diff}" -gt "$max_diff_chars" ]; then
-	diff="${diff:0:$max_diff_chars}"$'\n[diff truncated]'
+staged() { git --no-pager diff --cached --no-color --no-ext-diff --no-textconv "$@"; }
+summary_of_all_files=$(staged --stat=120)
+patch=$(staged -U1 -- . ':(exclude)*.lock' ':(exclude)*-lock.json' ':(exclude)*.pdf')
+if [ "${#patch}" -gt "$max_patch_chars" ]; then
+	patch="${patch:0:$max_patch_chars}"$'\n[diff truncated]'
 fi
 
 message=$(mktemp)
@@ -36,7 +31,7 @@ prompt='Write a Git commit message for the staged changes in the Conventional Co
 
 Output only the message as plain text, without line numbers, hashes, or commentary.'
 
-input="$summary"$'\n\n'"$diff"
+input="$summary_of_all_files"$'\n\n'"$patch"
 
 case $provider in
 anthropic)
@@ -72,7 +67,7 @@ openai)
 	;;
 esac
 
-# Headers go through a file descriptor so the key stays out of the process list.
+# The headers go through a file descriptor to keep the key out of the process list.
 if ! response=$(
 	curl -sS --fail-with-body --max-time 30 "$url" \
 		-H @<(printf '%s\n' "$headers") \
@@ -87,9 +82,8 @@ if ! response=$(
 	exit 1
 fi
 
-# Remove Markdown fences and heading markers. Git drops lines that start with "#" as comments.
-jq -r "$text" <<<"$response" |
-	sed -e '/^```/d' -e 's/^#\{1,6\} //' >"$message"
+strip_markdown() { sed -e '/^```/d' -e 's/^#\{1,6\} //'; } # Git would drop "# " lines as comments
+jq -r "$text" <<<"$response" | strip_markdown >"$message"
 
 if ! grep -q '[^[:space:]]' "$message"; then
 	echo 'The model returned an empty message:' >&2

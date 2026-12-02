@@ -60,7 +60,7 @@
   };
 
   programs = {
-    home-manager.enable = true; # manage itslef
+    home-manager.enable = true;
 
     btop.enable = true;
     eza.enable = true;

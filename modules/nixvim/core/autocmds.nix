@@ -14,33 +14,33 @@
     {
       event = "BufReadPost";
       group = "lastLoc";
-      desc = "go to last loc when opening a buffer";
+      desc = "Go to the last cursor position when opening a buffer";
       callback.__raw = ''
         function()
-        	local mark = vim.api.nvim_buf_get_mark(0, '"')
-        	local lcount = vim.api.nvim_buf_line_count(0)
-        	if mark[1] > 0 and mark[1] <= lcount then
-        		pcall(vim.api.nvim_win_set_cursor, 0, mark)
+        	local last_position = vim.api.nvim_buf_get_mark(0, '"')
+        	local line = last_position[1]
+        	if line > 0 and line <= vim.api.nvim_buf_line_count(0) then
+        		pcall(vim.api.nvim_win_set_cursor, 0, last_position)
         	end
         end
       '';
     }
 
-    {
-      event = "LspProgress";
-      callback.__raw = ''
-        function(ev)
-        	local value = ev.data.params.value
-        	vim.api.nvim_echo({ { value.message or "done" } }, false, {
-        		id = "lsp." .. ev.data.params.token,
-        		kind = "progress",
-        		source = "vim.lsp",
-        		title = value.title,
-        		status = value.kind ~= "end" and "running" or "success",
-        		percent = value.percentage,
-        	})
-        end
-      '';
-    }
+    # {
+    #   event = "LspProgress";
+    #   callback.__raw = ''
+    #     function(ev)
+    #     	local value = ev.data.params.value
+    #     	vim.api.nvim_echo({ { value.message or "done" } }, false, {
+    #     		id = "lsp." .. ev.data.params.token,
+    #     		kind = "progress",
+    #     		source = "vim.lsp",
+    #     		title = value.title,
+    #     		status = value.kind ~= "end" and "running" or "success",
+    #     		percent = value.percentage,
+    #     	})
+    #     end
+    #   '';
+    # }
   ];
 }

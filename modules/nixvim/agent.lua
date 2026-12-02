@@ -1,5 +1,3 @@
--- Send the file and lines under the cursor or selection, or the line's diagnostics, to a coding
--- agent in another Rex pane, through agent_send in the Rex config.
 local block = vim.env.REX_BLOCK
 if not block then return end
 
@@ -19,8 +17,6 @@ local function rex(args, stdin, on_success)
 	)
 end
 
--- The agent reads the file from disk. Saving runs the formatter, which can move lines,
--- so read line numbers after saving: the cursor and the selection move with their text.
 local function saved_file()
 	local name = vim.api.nvim_buf_get_name(0)
 	if name == "" or vim.bo.buftype ~= "" then return nil, "This buffer has no file" end
@@ -29,31 +25,38 @@ local function saved_file()
 	return vim.uv.fs_realpath(name)
 end
 
+local function in_visual_mode()
+	return vim.fn.mode():find("^[vV\22]") ~= nil
+end
+
+local function focus_after_picker_closes(block_id)
+	vim.defer_fn(function () rex({ "focus", block_id }) end, 200)
+end
+
 local function send(args)
 	args.to = agent
 	rex({ "do", "agent_send", "-b", block, "--args", "-", "--json" }, vim.json.encode(args), function (stdout)
 		local reply = vim.json.decode(stdout)
-		if not reply.sent then
-			if reply.reason ~= "cancelled" then notify("Rex could not send it (" .. tostring(reply.reason) .. ")") end
-			return
-		end
-		agent = reply.block_id
-		if reply.focus_deferred then
-			vim.defer_fn(function () rex({ "focus", reply.block_id }) end, 200)
+		if reply.sent then
+			agent = reply.block_id
+			if reply.focus_deferred then focus_after_picker_closes(reply.block_id) end
+		elseif reply.reason ~= "cancelled" then
+			notify("Rex could not send it (" .. tostring(reply.reason) .. ")")
 		end
 	end)
 end
 
 local function send_lines(pick)
-	local first, last = ".", "."
-	if vim.fn.mode():find("^[vV\22]") then
+	local first_mark, last_mark = ".", "."
+	if in_visual_mode() then
 		vim.cmd.normal({ vim.keycode("<Esc>"), bang = true })
-		first, last = "'<", "'>"
+		first_mark, last_mark = "'<", "'>"
 	end
 	local file, err = saved_file()
 	if not file then return notify(err) end
 	if pick then agent = nil end
-	send({ file = file, line_start = vim.fn.line(first), line_end = vim.fn.line(last) })
+	-- After saving: the formatter may move lines, and the marks move with them.
+	send({ file = file, line_start = vim.fn.line(first_mark), line_end = vim.fn.line(last_mark) })
 end
 
 local function describe(diagnostic)
@@ -64,7 +67,7 @@ local function describe(diagnostic)
 end
 
 local function send_diagnostics()
-	-- Diagnostics stay on their old lines when the formatter moves text, so read them before saving.
+	-- Before saving: diagnostics don't move with the formatter's changes.
 	local diagnostics = vim.diagnostic.get(0, { lnum = vim.fn.line(".") - 1 })
 	if #diagnostics == 0 then return notify("No diagnostics on this line") end
 	local text = table.concat(vim.tbl_map(describe, diagnostics), "\n") .. "\n"

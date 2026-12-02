@@ -1,5 +1,10 @@
 local TERMINAL = "com.superlogical.terminal"
 
+local function foreground(block_id)
+	local pane = rex.block.call(TERMINAL, "process", { block_id = block_id })
+	return pane and pane.foreground
+end
+
 local function pane_cwd(block_id)
 	local pane = rex.block.call(TERMINAL, "process", { block_id = block_id }) or {}
 	return (pane.foreground or {}).cwd or (pane.child or {}).cwd
@@ -16,48 +21,70 @@ local function location(block_id)
 	end
 end
 
+---@param layer rex.Layer
 local function float_block(layer)
-	return layer and layer.kind == "floating" and layer.blocks and layer.blocks[1] or nil
+	return layer.kind == "floating" and layer.blocks and layer.blocks[1] or nil
 end
 
--- Each shortcut shows or hides its program's float in the current tab, with one
--- lazygit float per repository. Closing a float focuses some other pane, so when
--- the program exits, the float hides itself first, which focuses the pane used
--- before it. set -m gives the program its own process group, so Rex reports the
--- program, not sh, as the float's foreground process.
+---@param layer rex.Layer
+local function hide(layer)
+	assert(rex.session.set_layer_state { layer_id = assert(layer.layer_id), state = "minimized" })
+end
+
+---@param layer rex.Layer
+local function show(layer)
+	assert(rex.session.set_layer_state { layer_id = assert(layer.layer_id), state = "normal", focus = true })
+end
+
+---@param layer rex.Layer
+local function close(layer)
+	assert(rex.session.close_layer { layer_id = assert(layer.layer_id) })
+end
+
+local function repository_root(dir)
+	local git = rex.exec({ "git", "-C", dir, "rev-parse", "--show-toplevel" })
+	return git and git.ok and git.stdout:gsub("\n$", "") or nil
+end
+
+local FLOAT = [[
+	program=$1
+	rex=${REX_BIN_DIR:+$REX_BIN_DIR/}rex
+	hide_float() { "$rex" "do" "toggle_$program" -b "$REX_BLOCK"; }
+	suspended() { jobs %% >/dev/null 2>&1; }
+
+	set -m # own process group: Rex sees the program, and ctrl+z stops only it
+	"$program"
+	while suspended; do
+		hide_float
+		fg >/dev/null
+	done
+	hide_float # closing a visible float would focus some other pane
+]]
+
 for _, title in ipairs({ "Lazygit", "Yazi", "Btop" }) do
 	local program = title:lower()
-	local name = "toggle_" .. program
-	local script = "set -m; " .. program .. '; "${REX_BIN_DIR:+$REX_BIN_DIR/}rex" do ' .. name .. ' -b "$REX_BLOCK"'
 	rex.action {
-		name = name,
+		name = "toggle_" .. program,
 		title = "Toggle " .. title,
 		category = "Floats",
 		run = function (ctx)
 			local window, layer = location(ctx.block_id)
 			if not window then error("this pane is not in a tab", 0) end
-			local here = float_block(layer)
-			if layer and here and (here.label or ""):match("^%S+") == program then
-				assert(rex.session.set_layer_state { layer_id = assert(layer.layer_id), state = "minimized" })
-				return
-			end
+			local current = layer and float_block(layer)
+			if layer and current and (current.label or ""):match("^%S+") == program then return hide(layer) end
 
-			local cwd, label = pane_cwd(ctx.block_id), program
+			local cwd = pane_cwd(ctx.block_id)
+			local label = program
 			if program == "lazygit" and cwd then
-				local root = rex.exec({ "git", "-C", cwd, "rev-parse", "--show-toplevel" })
-				if root and root.ok then cwd = root.stdout:gsub("\n$", "") end
+				cwd = repository_root(cwd) or cwd
 				label = "lazygit " .. cwd
 			end
 			for _, float in ipairs(window.layers or {}) do
 				local block = float_block(float)
 				if block and block.label == label then
-					local pane = rex.block.call(TERMINAL, "process", { block_id = block.block_id })
-					if pane and pane.foreground and pane.foreground.name == program then
-						assert(rex.session.set_layer_state { layer_id = assert(float.layer_id), state = "normal", focus = true })
-						return
-					end
-					-- After a restart, Rex restores the float with a shell in place of the program.
-					assert(rex.session.close_layer { layer_id = assert(float.layer_id) })
+					local process = foreground(block.block_id)
+					if process and process.name == program then return show(float) end
+					close(float) -- restored by Rex after a restart, with a shell instead of the program
 				end
 			end
 			assert(rex.session.new_layer {
@@ -67,26 +94,50 @@ for _, title in ipairs({ "Lazygit", "Yazi", "Btop" }) do
 				layout = rex.layout.block {
 					flavor = TERMINAL .. ".shell",
 					label = label,
-					options = { command = { "sh", "-c", script }, cwd = cwd }
+					options = { command = { "sh", "-c", FLOAT, "sh", program }, cwd = cwd }
 				}
 			})
 		end
 	}
 end
 
--- Neovim runs as two processes. Rex reports the TUI as the foreground process,
--- and its child, the server, owns the socket at Neovim's default address.
-local NVIM_REMOTE = [[
-	server=$(pgrep -P "$1" -x nvim | head -n 1)
-	for socket in "${TMPDIR:-/tmp}"/nvim."$(id -un)"/*/nvim."${server:-$1}".0; do
-		if [ -S "$socket" ]; then exec "$2" --server "$socket" --remote-expr "$3"; fi
+local NVIM_REMOTE_EXPR = [[
+	tui=$1 nvim=$2 expr=$3
+	server=$(pgrep -P "$tui" -x nvim | head -n 1)
+	for socket in "${TMPDIR:-/tmp}"/nvim."$(id -un)"/*/nvim."${server:-$tui}".0; do
+		if [ -S "$socket" ]; then exec "$nvim" --server "$socket" --remote-expr "$expr"; fi
 	done
-	echo "Neovim $1 has no server socket" >&2
+	echo "Neovim $tui has no server socket" >&2
 	exit 1
 ]]
 
 local function vim_string(s)
 	return "'" .. s:gsub("'", "''") .. "'"
+end
+
+---@param nvim rex.ProcessInfo
+local function open_in(nvim, files, line)
+	local quoted = {}
+	for i, file in ipairs(files) do
+		quoted[i] = vim_string(file)
+	end
+	local drop = "drop" .. (line and (" +%d"):format(line) or "") -- like :edit, but reuses a window showing the file
+	local expr = ("execute(%s .. ' ' .. join(map([%s], 'fnameescape(v:val)')))"):format(vim_string(drop), table.concat(quoted, ", "))
+	local sent = rex.exec({ "sh", "-c", NVIM_REMOTE_EXPR, "nvim-remote", tostring(nvim.pid), nvim.path or "nvim", expr }, {
+		timeout = 3
+	})
+	if sent and sent.ok then return true end
+	return false, "Neovim did not open the files: " .. (sent and sent.stderr:gsub("%s+$", "") or "it did not start")
+end
+
+local function nvim_command(files, line)
+	local command = { "nvim" }
+	if line then table.insert(command, ("+%d"):format(line)) end
+	table.insert(command, "--")
+	for _, file in ipairs(files) do
+		table.insert(command, file)
+	end
+	return command
 end
 
 rex.action {
@@ -98,55 +149,34 @@ rex.action {
 	run = function (ctx, args)
 		if #args.files == 0 then error("there are no files to open", 0) end
 		local _, layer = location(ctx.block_id)
-		local layer_id = layer and layer.kind == "floating" and layer.layer_id
-		if not layer_id then error("not in a float", 0) end
-		-- Hiding the float gives the focus back to the pane that opened it.
-		assert(rex.session.set_layer_state { layer_id = layer_id, state = "minimized" })
+		if not (layer and float_block(layer)) then error("not in a float", 0) end
+		hide(layer)
 		local function fail(message)
-			rex.session.set_layer_state { layer_id = layer_id, state = "normal", focus = true }
+			show(layer)
 			error(message, 0)
 		end
+
 		local window = location(ctx.block_id)
-		local under = window and window.focused_block_id
-		local pane = under and rex.block.call(TERMINAL, "process", { block_id = under })
-		local nvim = pane and pane.foreground
-
-		if under and nvim and nvim.name == "nvim" then
-			-- :drop goes to a window that already shows the file.
-			local files = {}
-			for i, file in ipairs(args.files) do
-				files[i] = vim_string(file)
-			end
-			local command = "drop" .. (args.line and (" +%d"):format(args.line) or "")
-			local expr = ("execute(%s .. ' ' .. join(map([%s], 'fnameescape(v:val)')))")
-				:format(vim_string(command), table.concat(files, ", "))
-			local sent = rex.exec({ "sh", "-c", NVIM_REMOTE, "float_edit", tostring(nvim.pid), nvim.path or "nvim", expr }, {
-				timeout = 3
-			})
-			if not (sent and sent.ok) then
-				return fail("Neovim did not open the files: " .. (sent and sent.stderr:gsub("%s+$", "") or "it did not start"))
-			end
-			assert(rex.session.focus_block { block_id = under })
-			return { opened = true, block_id = under }
+		local pane_under = window and window.focused_block_id -- hiding the float focused it
+		local nvim = pane_under and foreground(pane_under)
+		if pane_under and nvim and nvim.name == "nvim" then
+			local opened, err = open_in(nvim, args.files, args.line)
+			if not opened then return fail(err) end
+			assert(rex.session.focus_block { block_id = pane_under })
+			return { opened = true, block_id = pane_under }
 		end
 
-		local command = { "nvim" }
-		if args.line then command[#command + 1] = ("+%d"):format(args.line) end
-		command[#command + 1] = "--"
-		for _, file in ipairs(args.files) do
-			command[#command + 1] = file
-		end
-		local result, err = rex.session.new_split {
-			anchor_id = under,
+		local split, err = rex.session.new_split {
+			anchor_id = pane_under,
 			direction = "horizontal",
 			side = "after",
 			focus = true,
 			layout = rex.layout.block {
 				flavor = TERMINAL .. ".shell",
-				options = { command = command, cwd = pane_cwd(ctx.block_id) }
+				options = { command = nvim_command(args.files, args.line), cwd = pane_cwd(ctx.block_id) }
 			}
 		}
-		if not result then return fail("Neovim did not start: " .. tostring(err)) end
-		return { opened = true, block_id = result.block_ids and result.block_ids[1] }
+		if not split then return fail("Neovim did not start: " .. tostring(err)) end
+		return { opened = true, block_id = split.block_ids and split.block_ids[1] }
 	end
 }

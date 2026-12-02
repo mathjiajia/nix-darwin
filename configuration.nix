@@ -49,7 +49,7 @@ in
 
   nix-homebrew = {
     enable = true;
-    user = user;
+    inherit user;
   };
 
   home-manager = {

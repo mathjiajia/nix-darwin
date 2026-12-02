@@ -19,11 +19,9 @@ let
     hash = "sha256-cm4fUpIu5HSuA230iIVL+TTRX3rL49guJhfBaiakp4E=";
   };
 
-  # Rex.app installs and updates this CLI. Only Rex panes have it on PATH, and
-  # the activation script below sets its own PATH.
-  rex ="${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
+  rexAppCli = "${config.home.homeDirectory}/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex";
 
-  edit = lib.getExe (
+  rexEdit = lib.getExe (
     pkgs.writeShellApplication {
       name = "rex-edit";
       runtimeInputs = [ pkgs.jq ];
@@ -49,19 +47,15 @@ in
   }
   // lib.listToAttrs (map (f: lib.nameValuePair "rex/${f}" { source = ./. + "/${f}"; }) files);
 
-  # From a floating lazygit or Yazi, rex-edit opens files in the Neovim of the
-  # pane under the float, or in a new Neovim pane, and hides the float.
-  # Otherwise it starts Neovim in the terminal running lazygit or Yazi.
-  # Git opens commit messages in the terminal and waits for its editor to exit.
   programs.lazygit.settings.os = {
-    edit = "${edit} -- {{filename}}";
-    editAtLine = "${edit} +{{line}} -- {{filename}}";
-    openDirInEditor = "${edit} -- {{dir}}";
-    editInTerminal = true;
+    edit = "${rexEdit} -- {{filename}}";
+    editAtLine = "${rexEdit} +{{line}} -- {{filename}}";
+    openDirInEditor = "${rexEdit} -- {{dir}}";
+    editInTerminal = true; # rex-edit may start Neovim in lazygit's terminal
   };
   programs.yazi.settings.opener.edit = [
     {
-      run = "${edit} %s";
+      run = "${rexEdit} %s";
       desc = "Neovim";
       block = true;
       for = "unix";
@@ -69,11 +63,12 @@ in
   ];
 
   # Rex needs a reload to pick up changes to the Lua modules that init.lua imports.
+  # Activation has its own PATH, so it calls the CLI inside Rex.app.
   home.activation.rexReload =
     lib.hm.dag.entryAfter [ "linkGeneration" ]
       # sh
       ''
-        rex=${lib.escapeShellArg rex}
+        rex=${lib.escapeShellArg rexAppCli}
         if [[ -x $rex ]] && "$rex" --autostart=false server status >/dev/null 2>&1; then
           run "$rex" --autostart=false config reload
         fi

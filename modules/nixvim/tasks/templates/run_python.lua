@@ -3,18 +3,10 @@ return {
 	condition = { filetype = { "python" } },
 	builder = function ()
 		local file = vim.fn.expand("%:p")
-		local root = vim.fs.root(file, { "pyproject.toml", ".venv" })
-		local cmd
-
-		if root then
-			cmd = { "uv", "run" }
-		else
-			cmd = { "python" }
-		end
-
+		local project = vim.fs.root(file, { "pyproject.toml", ".venv" })
 		return {
-			cwd = root or vim.fs.dirname(file),
-			cmd = cmd,
+			cwd = project or vim.fs.dirname(file),
+			cmd = project and { "uv", "run" } or { "python" },
 			args = { file },
 			components = {
 				{ "open_output", focus = true },
