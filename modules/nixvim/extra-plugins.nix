@@ -64,7 +64,7 @@ in
     nvim-math-snippets
   ];
 
-  # Local scry.nvim checkout for testing; edits apply on the next Neovim start.
+  # Puts a local scry.nvim checkout first on the runtime path for testing. Edits to it take effect when Neovim next starts.
   # extraConfigLuaPre = ''
   #   local scry = vim.fn.expand("~/Projects/scry.nvim")
   #   if vim.uv.fs_stat(scry) then

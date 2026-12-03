@@ -1,6 +1,6 @@
 -- vim.wo[0][0].conceallevel = 2
 local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
-vim.schedule(function () -- after the first screen update, as loading the spell file takes about 11 ms
+vim.schedule(function () -- Runs after the first screen update, because loading the spell file takes about 11 milliseconds.
 	if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
 		vim.wo[win][0].spell = true
 	end

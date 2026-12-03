@@ -2,7 +2,7 @@
 local max_items = 2000 -- Rex lists at most this many items.
 local notice = { title = "Rex UI" }
 
--- Snacks pickers, used outside Rex and when Rex can't show a prompt.
+-- These Snacks pickers run outside Rex and when Rex can't show a prompt.
 local snacks = {
 	buffers = function () return Snacks.picker.buffers({ layout = "select" }) end,
 	pickers = function () return Snacks.picker({ layout = "select" }) end,

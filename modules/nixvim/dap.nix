@@ -118,7 +118,7 @@
         function()
         	vim.ui.input({ prompt = "Breakpoint condition: " }, function(input)
         		if not input or input == "" then
-        			return vim.notify("No condition provided", vim.log.levels.WARN)
+        			return vim.notify("The breakpoint condition is empty", vim.log.levels.WARN)
         		end
         		return require('dap').set_breakpoint(input)
         	end)

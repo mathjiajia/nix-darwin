@@ -88,15 +88,15 @@ for _, title in ipairs({ "Lazygit", "Yazi", "Btop" }) do
 				end
 			end
 			assert(rex.session.new_layer {
-				window_id = window.window_id,
-				bounds = { 0.05, 0.05, 0.9, 0.9 },
-				focus = true,
-				layout = rex.layout.block {
-					flavor = TERMINAL .. ".shell",
-					label = label,
-					options = { command = { "sh", "-c", FLOAT, "sh", program }, cwd = cwd }
-				}
-			})
+					window_id = window.window_id,
+					bounds = { 0.05, 0.05, 0.9, 0.9 },
+					focus = true,
+					layout = rex.layout.block {
+						flavor = TERMINAL .. ".shell",
+						label = label,
+						options = { command = { "sh", "-c", FLOAT, "sh", program }, cwd = cwd }
+					}
+				})
 		end
 	}
 end
@@ -122,7 +122,9 @@ local function open_in(nvim, files, line)
 		quoted[i] = vim_string(file)
 	end
 	local drop = "drop" .. (line and (" +%d"):format(line) or "") -- like :edit, but reuses a window showing the file
-	local expr = ("execute(%s .. ' ' .. join(map([%s], 'fnameescape(v:val)')))"):format(vim_string(drop), table.concat(quoted, ", "))
+	local expr = ("execute(%s .. ' ' .. join(map([%s], 'fnameescape(v:val)')))"):format(
+		vim_string(drop), table.concat(quoted, ", ")
+	)
 	local sent = rex.exec({ "sh", "-c", NVIM_REMOTE_EXPR, "nvim-remote", tostring(nvim.pid), nvim.path or "nvim", expr }, {
 		timeout = 3
 	})

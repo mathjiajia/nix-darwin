@@ -21,8 +21,8 @@
           }
         end
       '';
-      # When upgrading from 2.0.0, replace default_integrations = false with
-      # auto_integrations = false:
+      # When upgrading catppuccin from 2.0.0, replace default_integrations = false
+      # with auto_integrations = false.
       default_integrations = false;
       integrations = {
         blink_cmp = {

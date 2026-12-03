@@ -1,11 +1,8 @@
 { lib, config, ... }:
-let
-  inherit (config.plugins.treesitter.package) builtGrammars;
-in
 {
   plugins.treesitter = {
     enable = true;
-    grammarPackages = with builtGrammars; [
+    grammarPackages = with config.plugins.treesitter.package.builtGrammars; [
       bash
       bibtex
       c
@@ -53,7 +50,7 @@ in
           end
 
           -- Unlike vim.treesitter.query.get, this doesn't compile the query,
-          -- which takes over 100 ms for latex highlights.
+          -- which takes over 100 milliseconds for the LaTeX highlights query.
           local function has_query(query_name)
             return #vim.treesitter.query.get_files(lang, query_name) > 0
           end
@@ -73,7 +70,7 @@ in
           end
 
           if has_query("highlights") then
-            vim.schedule(function() -- after the first screen update, so opening the file isn't delayed
+            vim.schedule(function() -- Runs after the first screen update, so it doesn't delay opening the file.
               if
                 vim.api.nvim_buf_is_valid(buf)
                 and vim.bo[buf].filetype == filetype
@@ -82,12 +79,12 @@ in
                 vim.treesitter.start(buf, lang)
               end
             end)
-            -- Until then, load no regex syntax, and spell-check no words outside @spell regions.
+            -- Until Treesitter starts, load no regex syntax and spell-check no words outside @spell regions.
             vim.b[buf].ts_highlight = true
             local added_noplainbuffer = add_spelloption("noplainbuffer")
             add_undo_ftplugin(("call v:lua.vim.treesitter.stop(%d) | unlet! b:ts_highlight"):format(buf))
             if added_noplainbuffer then
-              add_undo_ftplugin("setlocal spelloptions-=noplainbuffer") -- after stop, which restores spelloptions
+              add_undo_ftplugin("setlocal spelloptions-=noplainbuffer") -- Must run after stop, because stop restores spelloptions.
             end
           end
 

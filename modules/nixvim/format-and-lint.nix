@@ -82,7 +82,7 @@
   userCommands = {
     FormatDisable = {
       bang = true;
-      desc = "Disable autoformat-on-save (with !, only in this buffer)";
+      desc = "Disable autoformat-on-save everywhere, or with ! only in this buffer";
       command.__raw = ''
         function(args)
         	local scope = args.bang and vim.b or vim.g

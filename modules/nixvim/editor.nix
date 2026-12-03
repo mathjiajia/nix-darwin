@@ -136,7 +136,6 @@
     }
 
     # Picker
-    # Top
     {
       mode = "n";
       key = "<leader><space>";

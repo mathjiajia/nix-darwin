@@ -8,7 +8,7 @@
       key = "j";
       action = "v:count == 0 ? 'gj' : 'j'";
       options = {
-        desc = "Move down by screen line (counts use file lines)";
+        desc = "Move down by screen line, or by file lines with a count";
         expr = true;
         silent = true;
       };
@@ -21,7 +21,7 @@
       key = "k";
       action = "v:count == 0 ? 'gk' : 'k'";
       options = {
-        desc = "Move up by screen line (counts use file lines)";
+        desc = "Move up by screen line, or by file lines with a count";
         expr = true;
         silent = true;
       };
