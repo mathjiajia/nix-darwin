@@ -8,10 +8,7 @@ return {
 		return {
 			cmd = { compiler },
 			args = { file, "-o", outfile },
-			components = {
-				{ "on_output_quickfix", open_on_exit = "failure" },
-				"default"
-			}
+			components = { { "on_output_quickfix", open_on_exit = "failure" }, "default" }
 		}
 	end
 }

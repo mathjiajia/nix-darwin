@@ -3,13 +3,14 @@ if not block then return end
 
 local agent
 
--- Rex turns {file} and {this} into @-mentions of the file and of the line or selection.
+-- The menu lists the prompts in this order.
+-- The Rex script turns {file} and {this} into @-mentions of the file and of the line or selection.
 local prompts = {
-	changes = "Review my changes",
-	diagnostics = "Fix the diagnostics in {file}\n{diagnostics}",
-	explain = "Explain {this}",
-	fix = "Fix {this}",
-	optimize = "How can {this} be optimized?"
+	{ name = "changes", template = "Review my changes" },
+	{ name = "diagnostics", template = "Fix the diagnostics in {file}\n{diagnostics}" },
+	{ name = "explain", template = "Explain {this}" },
+	{ name = "fix", template = "Fix {this}" },
+	{ name = "optimize", template = "How can {this} be optimized?" }
 }
 
 local function notify(msg, level)
@@ -50,19 +51,37 @@ local function line_marks()
 	return "'<", "'>"
 end
 
-local function focus_after_picker_closes(block_id)
-	vim.defer_fn(function () rex({ "focus", block_id }) end, 200)
+-- default.nix installs the Rex script on Neovim's runtime path, at rex/agent-panes.lua.
+local script = vim.api.nvim_get_runtime_file("rex/agent-panes.lua", false)[1]
+
+-- Calls on_pick with the session's only agent, or with the one the person picks.
+local function pick_agent(on_pick)
+	rex({ "do", script, "-b", block, "--json" }, nil, function (agents)
+		if #agents == 1 then return on_pick(agents[1]) end
+		vim.ui.select(agents, {
+			prompt = "Agent",
+			format_item = function (item) return item.title .. "  " .. (item.cwd or item.label) end
+		}, function (choice)
+			if not choice then return end
+			on_pick(choice)
+		end)
+	end)
 end
 
-local function send(args)
+-- Sends to the remembered agent. Without a remembered agent, or when it has closed, it picks one with pick_agent.
+local function send(args, just_picked)
+	if not agent then
+		return pick_agent(function (picked)
+			agent = picked.block_id
+			send(args, true)
+		end)
+	end
 	args.to = agent
-	rex({ "do", "agent_send", "-b", block, "--args", "-", "--json" }, vim.json.encode(args), function (reply)
-		if reply.sent then
-			agent = reply.block_id
-			if reply.focus_deferred then focus_after_picker_closes(reply.block_id) end
-		elseif reply.reason ~= "cancelled" then
-			notify("Rex could not send it (" .. tostring(reply.reason) .. ")")
-		end
+	rex({ "do", script, "-b", block, "--args", "-", "--json" }, vim.json.encode(args), function (reply)
+		if reply.sent then return end
+		agent = nil
+		if just_picked then return notify("The agent closed before the text reached it") end
+		send(args)
 	end)
 end
 
@@ -78,13 +97,9 @@ local function send_file(first_mark, last_mark, text)
 end
 
 local function select_agent()
-	rex({ "do", "agent_pick", "-b", block, "--json" }, nil, function (reply)
-		if reply.block_id then
-			agent = reply.block_id
-			notify("Sending to " .. reply.title, vim.log.levels.INFO)
-		elseif reply.reason ~= "cancelled" then
-			notify("Rex could not pick an agent (" .. tostring(reply.reason) .. ")")
-		end
+	pick_agent(function (picked)
+		agent = picked.block_id
+		notify("Sending to " .. picked.title, vim.log.levels.INFO)
 	end)
 end
 
@@ -104,7 +119,8 @@ local function diagnostics_text(first, last)
 	return table.concat(vim.tbl_map(describe, diagnostics), "\n")
 end
 
--- The mention relative to Neovim's directory. Rex writes the sent mention relative to the agent's directory.
+-- Writes the mention for the preview, relative to Neovim's directory.
+-- The Rex script writes the sent mention relative to the agent's directory.
 local function shown_mention(first, last)
 	local reference = vim.fn.expand("%:.")
 	if first then
@@ -123,14 +139,12 @@ local function send_prompt()
 	local filled = { diagnostics = diagnostics_text(selected and first or 1, selected and last or vim.fn.line("$")) }
 	local shown = { file = shown_mention(), this = shown_mention(first, last) }
 
-	local names = vim.tbl_keys(prompts)
-	table.sort(names)
 	local items = {}
-	for _, name in ipairs(names) do
-		local text = prompts[name]:gsub("{(%a+)}", filled)
+	for _, prompt in ipairs(prompts) do
+		local text = prompt.template:gsub("{(%a+)}", filled)
 		local preview = text:gsub("{(%a+)}", shown)
 		if not preview:find("{%a+}") then
-			table.insert(items, { name = name, text = text, preview = { text = preview } })
+			table.insert(items, { name = prompt.name, template = prompt.template, text = text, preview = { text = preview } })
 		end
 	end
 
@@ -138,7 +152,7 @@ local function send_prompt()
 		items,
 		{
 			prompt = "Prompt",
-			format_item = function (item) return ("%-12s %s"):format(item.name, (prompts[item.name]:gsub("\n", "\\n"))) end,
+			format_item = function (item) return ("%-12s %s"):format(item.name, (item.template:gsub("\n", "\\n"))) end,
 			snacks = { preview = "preview", layout = { hidden = {} } }
 		},
 		function (item)
@@ -147,9 +161,7 @@ local function send_prompt()
 	)
 end
 
-vim.keymap.set({ "n", "x" }, "<leader>aa", function () send_file(line_marks()) end, {
-	desc = "Send line or selection to [a]gent"
-})
-vim.keymap.set("n", "<leader>af", function () send_file() end, { desc = "Send [f]ile to [a]gent" })
+vim.keymap.set({ "n", "x" }, "<leader>aa", function () send_file(line_marks()) end, { desc = "Send to [a]gent" })
 vim.keymap.set({ "n", "x" }, "<leader>ap", send_prompt, { desc = "Send [p]rompt to [a]gent" })
+vim.keymap.set("n", "<leader>af", function () send_file() end, { desc = "Send [f]ile to [a]gent" })
 vim.keymap.set("n", "<leader>as", select_agent, { desc = "[S]elect [a]gent" })

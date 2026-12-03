@@ -8,7 +8,6 @@
 let
   files = [
     "floats.lua"
-    "agents.lua"
     ".emmyrc.json"
     "codex-resume.sh"
   ];

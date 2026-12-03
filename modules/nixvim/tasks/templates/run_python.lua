@@ -8,10 +8,7 @@ return {
 			cwd = project or vim.fs.dirname(file),
 			cmd = project and { "uv", "run" } or { "python" },
 			args = { file },
-			components = {
-				{ "open_output", focus = true },
-				"default"
-			}
+			components = { { "open_output", focus = true }, "default" }
 		}
 	end
 }

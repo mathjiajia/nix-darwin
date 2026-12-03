@@ -24,6 +24,7 @@
     ./lsp
 
     # ./colorscheme.nix
+    ./rex
     ./tasks
     ./completion.nix
     ./dap.nix
@@ -31,13 +32,10 @@
     ./format-and-lint.nix
     ./extra-plugins.nix
     ./treesitter.nix
-    # ./rex-ui
     ./ui.nix
   ];
 
   extraFiles = {
     "after/ftplugin".source = ./after_ftplugin;
-    "plugin/rex-agent.lua".source = ./agent.lua;
-    "plugin/rex-resume.lua".source = ./resume.lua;
   };
 }

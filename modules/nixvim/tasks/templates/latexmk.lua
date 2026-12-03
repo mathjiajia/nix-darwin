@@ -19,10 +19,7 @@ return {
 			cwd = vim.fs.dirname(file),
 			cmd = { "latexmk" },
 			args = { "-interaction=nonstopmode", "-synctex=1", file },
-			components = {
-				{ "on_output_quickfix", open_on_exit = "failure" },
-				{ "default" }
-			}
+			components = { { "on_output_quickfix", open_on_exit = "failure" }, "default" }
 		}
 	end
 }
