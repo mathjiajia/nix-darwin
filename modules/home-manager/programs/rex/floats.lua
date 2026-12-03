@@ -1,12 +1,11 @@
 local TERMINAL = "com.superlogical.terminal"
 
-local function foreground(block_id)
-	local pane = rex.block.call(TERMINAL, "process", { block_id = block_id })
-	return pane and pane.foreground
+local function process(block_id)
+	return rex.block.call(TERMINAL, "process", { block_id = block_id }) or {}
 end
 
 local function pane_cwd(block_id)
-	local pane = rex.block.call(TERMINAL, "process", { block_id = block_id }) or {}
+	local pane = process(block_id)
 	return (pane.foreground or {}).cwd or (pane.child or {}).cwd
 end
 
@@ -82,8 +81,8 @@ for _, title in ipairs({ "Lazygit", "Yazi", "Btop" }) do
 			for _, float in ipairs(window.layers or {}) do
 				local block = float_block(float)
 				if block and block.label == label then
-					local process = foreground(block.block_id)
-					if process and process.name == program then return show(float) end
+					local running = process(block.block_id).foreground
+					if running and running.name == program then return show(float) end
 					close(float) -- restored by Rex after a restart, with a shell instead of the program
 				end
 			end
@@ -160,7 +159,7 @@ rex.action {
 
 		local window = location(ctx.block_id)
 		local pane_under = window and window.focused_block_id -- hiding the float focused it
-		local nvim = pane_under and foreground(pane_under)
+		local nvim = pane_under and process(pane_under).foreground
 		if pane_under and nvim and nvim.name == "nvim" then
 			local opened, err = open_in(nvim, args.files, args.line)
 			if not opened then return fail(err) end

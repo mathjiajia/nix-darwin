@@ -58,9 +58,8 @@ local function mention(file, cwd, first, last)
 end
 
 local function paste(block_id, text)
-	local view = assert(rex.session.view())
 	assert(rex.call("block.event", {
-			session_id = view.session_id,
+			session_id = rex.session_id,
 			block_id = block_id,
 			event = { type = "paste", payload = { text = text } }
 		}))

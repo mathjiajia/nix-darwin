@@ -4,7 +4,7 @@
 -- Lua API: https://www.superlogical.com/rex/docs/reference/lua
 -- Custom UI: https://www.superlogical.com/rex/docs/customize/custom-ui
 -- Resume rules: https://www.superlogical.com/rex/docs/customize/resume-rules
--- Checked against Rex preview.26 (API 29).
+-- Checked against Rex 1.0.0-preview.2 (API 31).
 
 ---@class rex: rex.Server
 ---@field bind        fun(key: string, action: string | rex.KeyHandler, args?: table)                              Config only; named actions are bound at load time.
@@ -185,6 +185,7 @@
 ---@field detect? boolean                             Recognize a foreground program that does not report a resume command.
 ---@field run?    string[]                            Literal command to run when a detected program resumes. Requires detect = true.
 ---@field except? string | string[] | false           Reject these first positional arguments after skipping flags and their values. Requires flags when set.
+---@field env?    rex.resume.Env | false              Variables to set again from the environment the program was started with; false keeps none.
 
 -- "keep" and "drop" control whether the flag is replayed. "refuse", like false,
 -- stops a program started with the flag from resuming. A table can name the word as action.
@@ -195,6 +196,9 @@
 ---@class rex.resume.FlagWithValues
 ---@field [1]     rex.resume.FlagAction
 ---@field values? rex.resume.FlagValues Defaults to no values. "optional" and "many" stop at the next flag.
+
+-- Keyed by variable name. "keep" brings the variable back when the program resumes; "drop", like false, leaves it out.
+---@alias rex.resume.Env table<string, "keep" | "drop" | false>
 
 ---@alias rex.LogLevel "debug"|"info"|"warn"|"error"
 ---@alias rex.Direction "horizontal"|"vertical"
@@ -250,12 +254,12 @@
 ---@field detach?    boolean                       Let the process outlive the action, handler, timer, or script that started it.
 
 ---@class rex.ExecResult
----@field code      integer Exit code, or -1 when a signal ends the process.
----@field signal?   string
----@field stdout    string
----@field stderr    string
----@field timed_out boolean
----@field ok        boolean True for exit code 0 without a timeout.
+---@field code       integer Exit code, or -1 when a signal ends the process.
+---@field signal?    string
+---@field stdout     string
+---@field stderr     string
+---@field timed_out? true    Set when timeout stopped the command.
+---@field ok         boolean True for exit code 0 without a timeout.
 
 ---@class rex.Exec
 ---@overload fun(argv: string[], opts?: rex.ExecOptions): rex.ExecResult?, string?
@@ -286,6 +290,7 @@
 --- | "active_window_changed"
 --- | "block_created"
 --- | "block_closed"
+--- | "block_owner_changed"
 --- | "session_label_changed"
 --- | "session_view_changed"
 --- | "client_connected"
@@ -464,7 +469,7 @@
 
 -- Carries the whole new list, so replace the one you hold whatever the reason.
 ---@class rex.terminal.ProgramResumeChangedEvent: rex.Event
----@field records rex.ProgramResumeSummary[] Call program_resume_records for the commands.
+---@field records rex.ProgramResumeSummary[] Call program_resume_records for the commands and environment variables.
 ---@field reason  string                     Known reasons include report, clear, rejected, owner_exited, rules_changed, and detected.
 
 ---@class rex.terminal.ProgressReportEvent: rex.Event
@@ -572,16 +577,17 @@
 ---@field error?    string
 
 ---@class rex.TerminalOptions
----@field shell?         string                  Use "none" to run command directly.
----@field command?       string[]                Omit to start an interactive shell.
----@field args?          string[]                Deprecated; use command.
+---@field shell?         string                                 Use "none" to run command directly.
+---@field command?       string[]                               Omit to start an interactive shell.
+---@field args?          string[]                               Deprecated; use command.
 ---@field login?         boolean
 ---@field interactive?   boolean
----@field cwd?           string                  Empty or invalid directories fall back to the user home.
+---@field cwd?           string                                 Empty or invalid directories fall back to the user home.
 ---@field path_prepend?  string[]
+---@field env?           table<string, string | number | false> A string or number sets a variable; false removes it.
 ---@field size?          rex.TerminalSize
 ---@field theme?         rex.TerminalTheme
----@field initial_input? string                  Sent literally, without an added newline.
+---@field initial_input? string                                 Sent literally, without an added newline.
 ---@field exit?          rex.TerminalExitOptions
 
 ---@class rex.TerminalSize
@@ -676,6 +682,7 @@
 ---@class rex.ProgramResumeRecord: rex.ProgramResumeSummary
 ---@field command           string[] Resume command. Arguments can contain secrets.
 ---@field reported_command? string[] The reported command, when it differs from the resume command. It can hold a secret.
+---@field env?              string[] NAME=value variables a restart would set, sorted by name; only on a trusted record. Values can hold secrets.
 
 ---@class rex.DirectoryEntry
 ---@field name     string
