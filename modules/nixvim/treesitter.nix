@@ -49,10 +49,11 @@
             return
           end
 
-          -- Unlike vim.treesitter.query.get, this doesn't compile the query,
-          -- which takes over 100 milliseconds for the LaTeX highlights query.
+          -- FileType only needs to know whether a query exists. Tree-sitter
+          -- reads its modelines and resolves inheritance when it loads the query.
           local function has_query(query_name)
-            return #vim.treesitter.query.get_files(lang, query_name) > 0
+            local path = ("queries/%s/%s.scm"):format(lang, query_name)
+            return vim.api.nvim_get_runtime_file(path, false)[1] ~= nil
           end
 
           local function add_undo_ftplugin(command)

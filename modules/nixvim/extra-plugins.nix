@@ -32,22 +32,22 @@ let
   # };
   nvim-latex-conceal = pkgs.vimUtils.buildVimPlugin {
     pname = "latex-conceal";
-    version = "2026-11-26";
+    version = "2026-12-04";
     src = pkgs.fetchFromGitHub {
       owner = "mathjiajia";
       repo = "nvim-latex-conceal";
-      rev = "1c1cad3b74a0914f07934b17a3bf944b91651e7f";
-      hash = "sha256-LNz2yZn68k7Z5EiMgdSFwNBV12Q2FvxREXB52QXqTNA=";
+      rev = "23805810f6f27e263af7dc66b4ea2704d3acc065";
+      hash = "sha256-HPntcwG79ipU0E5erxclWOjAq519ie0TZzztWSUo2m8=";
     };
   };
   nvim-math-snippets = pkgs.vimUtils.buildVimPlugin {
     pname = "math-snippets";
-    version = "2026-11-26";
+    version = "2026-12-04";
     src = pkgs.fetchFromGitHub {
       owner = "mathjiajia";
       repo = "nvim-math-snippets";
-      rev = "d38cf94f0c12c47e2aff12e1d7a550c2f0c9518a";
-      hash = "sha256-LPhvyXueuB3TLmjTSQ8b1yUtBFbXbIyWXe6DmY6VaTk=";
+      rev = "6c755914cda3be137e8889769474219380a877d5";
+      hash = "sha256-ncS7WQ7QBrVFTspyQZ8y98oZfWsgQc9yF4lEtrqs4do=";
     };
     nvimSkipModules = [
       "math-snippets.conditions"

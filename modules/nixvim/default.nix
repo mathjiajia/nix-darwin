@@ -1,5 +1,5 @@
 { pkgs, ... }: {
-  luaLoader.enable = true;
+  # luaLoader.enable = true; # already have byte compile
   withPython3 = false;
   withRuby = false;
   extraPackages = [ pkgs.tree-sitter ];
