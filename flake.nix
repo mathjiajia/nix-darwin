@@ -7,10 +7,13 @@
     home-manager.url = "github:nix-community/home-manager";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     rex.url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
+    rex.inputs.nixpkgs.follows = "nixpkgs";
     # Homebrew
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
     # Neovim (nixvim)
     nixvim.url = "github:nix-community/nixvim";
+    # Only its lib is used: the plugins come from nightly's package set (programs.nixvim.nixpkgs.source).
+    nixvim.inputs.nixpkgs.follows = "nixpkgs";
     # Keep nightly's own package set so its upstream binary cache stays usable.
     neovim-nightly-overlay.url = "github:nix-community/neovim-nightly-overlay";
   };

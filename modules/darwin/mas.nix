@@ -72,9 +72,6 @@ let
     # Craft = 1487937127;
     # "Craft Web Clipper" = 6748613311;
     Goodnotes = 1444383602;
-
-    # Network
-    Shadowrocket = 932747118;
   };
 in
 {

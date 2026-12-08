@@ -38,12 +38,10 @@
       nodejs
       python3
       # typst
-      witr
 
       # Language servers
       emmylua-ls
-      marksman
-      matlab-language-server
+      marksman # with lsp/marksman.nix
       nixd
       pyrefly
       ruff
