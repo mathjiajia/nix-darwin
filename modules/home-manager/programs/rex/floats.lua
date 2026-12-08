@@ -1,7 +1,8 @@
 local TERMINAL = "com.superlogical.terminal"
 
 local function process(block_id)
-	return rex.block.call(TERMINAL, "process", { block_id = block_id }) or {}
+	local block = rex.block(block_id, TERMINAL)
+	return block and block:process() or {}
 end
 
 local function pane_cwd(block_id)
@@ -41,8 +42,8 @@ local function close(layer)
 end
 
 local function repository_root(dir)
-	local git = rex.exec({ "git", "-C", dir, "rev-parse", "--show-toplevel" })
-	return git and git.ok and git.stdout:gsub("\n$", "") or nil
+	local git = rex.exec.session({ "git", "rev-parse", "--show-toplevel" }, { cwd = dir })
+	return git and git.ok and git.output or nil -- Rex trims the trailing newline
 end
 
 local FLOAT = [[
@@ -124,11 +125,11 @@ local function open_in(nvim, files, line)
 	local expr = ("execute(%s .. ' ' .. join(map([%s], 'fnameescape(v:val)')))"):format(
 		vim_string(drop), table.concat(quoted, ", ")
 	)
-	local sent = rex.exec({ "sh", "-c", NVIM_REMOTE_EXPR, "nvim-remote", tostring(nvim.pid), nvim.path or "nvim", expr }, {
+	local sent, err = rex.exec.session({ "sh", "-c", NVIM_REMOTE_EXPR, "nvim-remote", tostring(nvim.pid), nvim.path or "nvim", expr }, {
 		timeout = 3
 	})
 	if sent and sent.ok then return true end
-	return false, "Neovim did not open the files: " .. (sent and sent.stderr:gsub("%s+$", "") or "it did not start")
+	return false, "Neovim did not open the files: " .. (sent and sent.output or err or "it did not start")
 end
 
 local function nvim_command(files, line)

@@ -4,7 +4,7 @@
 -- Lua API: https://www.superlogical.com/rex/docs/reference/lua
 -- Custom UI: https://www.superlogical.com/rex/docs/customize/custom-ui
 -- Resume rules: https://www.superlogical.com/rex/docs/customize/resume-rules
--- Checked against Rex 1.0.0-preview.2 (API 31).
+-- Checked against Rex 1.0.2-preview.2 (API 37).
 
 ---@class rex: rex.Server
 ---@field bind        fun(key: string, action: string | rex.KeyHandler, args?: table)                              Config only; named actions are bound at load time.
@@ -34,19 +34,85 @@
 ---@field args        table<string, any>                                                                           Script only; absent in init.lua.
 ---@field session_id? string                                                                                       Script only.
 ---@field block_id?   string                                                                                       Script only; absent without a target block.
+---@field client_id?  string                                                                                       Script only. Set by -C or REX_CLIENT.
 
 ---@class rex.Server
 ---@field session rex.Session
 ---@field block   rex.Block
----@field call    fun(method: string, args?: table): table?, string? Any server method, such as session.transfer_window, which rex.session lacks. API failures return nil and an error message.
+---@field call    fun(method: string, args?: table): table?, string? Calls a server method by its full name. Supply any IDs it requires.
 
+-- Client methods use ctx.client_id unless client_id is supplied explicitly.
 ---@class rex.Client
----@field queue fun(name: string, args?: table) In a config action, runs after the action succeeds; immediate in scripts. Raises an error when no client can be asked.
+---@field queue      fun(name: string, args?: table) In a config action, runs after the action succeeds; immediate in scripts. Raises an error when no client can be asked.
+---@field inspect    fun(args?: { client_id?: string }): { client: rex.ConnectedClient, actions?: rex.ClientAction[] }?, string?
+---@field perform    fun(args: rex.client.PerformArgs): { performed_by: string, result?: any }?, string?
+---@field list       fun(args?: { client_id?: string, session_id?: string, kinds?: string[] }): rex.session.ListClientsResult?, string?
+---@field set_label  fun(args: { label: string }): table?, string? Sets the calling config client's label. An empty label clears it.
+---@field undo_close fun(args?: table): { session_id?: string, window_id?: string, block_id?: string }?, string? Reopens the calling config client's most recent undoable close.
+---@field action     fun(args: rex.client.ActionArgs): { result?: any, client_actions: { action: string, args?: table }[], ordered_after?: string }?, string?
+---@field key        fun(args: { client_id?: string, session_id: string, key: rex.client.Key, block_id?: rex.BlockTarget, prefix?: string[] }): { handled: boolean }?, string?
+---@field keymap     fun(args?: rex.client.KeymapArgs): rex.client.KeymapResult?, string?
+---@field reply      fun(args: { client_id?: string, call_id: string, result?: any, error?: { code: string, message: string } }): table?, string?
+---@field set_script fun(args: { client_id?: string, scripts: { name?: string, source: string }[] }): { bindings?: string[], all_keys?: boolean, diagnostics?: rex.client.Diagnostic[] }?, string?
+---@field [string]   fun(args?: table): table?, string? Other client methods are forwarded by name.
+
+---@class rex.client.ActionRequest
+---@field action       string
+---@field client_id?   string
+---@field args?        table
+---@field session_id?  string
+---@field block_id?    rex.BlockTarget
+---@field origin?      string
+
+---@class rex.client.ActionArgs: rex.client.ActionRequest
+---@field server?      string
+---@field servers?     { name: string, id: string }[]
+
+---@class rex.client.PerformArgs: rex.client.ActionRequest
+---@field timeout_ms?  integer Defaults to 10000, up to 30000.
+
+---@class rex.client.Key
+---@field key                 string
+---@field mods                string
+---@field consumed_mods       string
+---@field text                string
+---@field unshifted_codepoint integer
+---@field composing           boolean
+---@field action              string
+
+---@alias rex.client.Binding { keys: string[], action: string, args?: table, mode?: string, source?: string }
+---@alias rex.client.BindingLayer { name: string, bindings?: rex.client.Binding[], removals?: { keys: string[], action?: string, mode?: string }[] }
+---@alias rex.client.Diagnostic { severity: string, message: string, source?: string, action?: string, key?: string, mode?: string }
+
+---@class rex.client.KeymapArgs
+---@field client_id?      string
+---@field actions?        rex.ClientAction[]
+---@field server_actions? "all" | "configured" | "none"
+---@field defaults?       rex.client.BindingLayer[]
+---@field overrides?      rex.client.BindingLayer[]
+
+---@class rex.client.KeymapResult
+---@field bindings    rex.client.Binding[]
+---@field diagnostics rex.client.Diagnostic[]
+---@field actions?    rex.ClientAction[]
+---@field modes?      { name: string, exclusive: boolean, blocked?: string[][] }[]
+---@field config      { path: string, exists: boolean, generation: integer, instance_id: string, hash: string }
+
+---@class rex.ClientAction
+---@field name         string
+---@field kind?        "client" | "lua" | "block"
+---@field title?       string
+---@field description? string
+---@field category?    string
+---@field keywords?    string
+---@field args?        table
+---@field repeats?     boolean
+---@field source?      string
 
 -- Prompts work only inside an action's run function and functions it calls directly.
 -- In key-bound functions, rex.on handlers, top-level config, pcall or xpcall,
 -- rex.invoke, and library callbacks, both return nil and "failed" without asking.
--- Every connected Rex app that can show prompts is asked; the first answer wins.
+-- Scripts return nil and "unsupported". In a config action, the first app to answer wins.
 ---@class rex.Ui
 ---@field input fun(prompt: rex.ui.InputPrompt): string?, rex.ui.Reason?, string? Returns the submitted text exactly as typed, possibly empty.
 ---@field pick  rex.ui.Pick
@@ -76,7 +142,7 @@
 
 -- placeholder and value apply to the field that filters the list.
 ---@class rex.ui.PickOptions: rex.ui.InputPrompt
----@field items(rex.ui.Item | string)[] Up to 2,000 items in display order. A string supplies both the id and title.
+---@field items (rex.ui.Item | string)[] Up to 2,000 items in display order. A string supplies both the id and title.
 
 ---@class rex.ui.PickPrompt: rex.ui.PickOptions
 ---@field multiple?    false
@@ -114,7 +180,7 @@
 ---@field server?     any        Server context, when supplied by Rex.
 
 -- How an action was run; timer is for rex.after and rex.every callbacks.
----@alias rex.Origin "key" | "palette" | "cli" | "api" | "script" | "timer" | string
+---@alias rex.Origin "key" | "palette" | "cli" | "api" | "script" | "timer" | "event" | string
 
 ---@alias rex.KeyHandler fun(ctx: rex.Context, ev: rex.KeyEvent): boolean?
 
@@ -264,6 +330,22 @@
 ---@class rex.Exec
 ---@overload fun(argv: string[], opts?: rex.ExecOptions): rex.ExecResult?, string?
 ---@field start fun(argv: string[], opts?: rex.ExecStartOptions): rex.ProcessHandle?, string?
+---@field session fun(argv: string[], opts?: rex.ExecSessionOptions): rex.ExecSessionResult?, string? Runs on the session's host.
+
+---@class rex.ExecSessionOptions
+---@field cwd?         string Working directory. Overrides block.
+---@field block?       string | { id: string } Start in this terminal's working directory. For a block handle, pass its id.
+---@field env?         table<string, string | false>
+---@field interactive? boolean Load the shell's interactive startup files.
+---@field timeout?     number Seconds to wait. Defaults to 10.
+---@field max_bytes?   integer Maximum number of output bytes to return.
+
+---@class rex.ExecSessionResult
+---@field code       integer Exit status, or -1 on a signal or timeout.
+---@field ok         boolean
+---@field output     string Terminal output without colors.
+---@field timed_out? true
+---@field truncated? true
 
 ---@class rex.ProcessHandle
 ---@field pid         integer
@@ -315,6 +397,7 @@
 --- | "terminal.program_resume_changed"
 --- | "session_created"
 --- | "session_destroyed"
+--- | "session_moved"
 --- | "client_joined"
 --- | "client_left"
 --- | "client_changed"
@@ -330,9 +413,15 @@
 ---@field creator_name? string
 ---@field name?         string Block event name without the creator prefix.
 
--- Session methods fill session_id from the action or script context.
--- Other IDs must be supplied explicitly. Remote server handles fill in no IDs.
+-- Session methods use a block_id handle's session, then the local action or script context.
 ---@class rex.Session
+---@field list                  fun(args?: table): rex.session.ListResult?, string?
+---@field create                fun(args?: rex.session.CreateArgs): rex.session.CreateResult?, string?
+---@field destroy               fun(args?: rex.session.CloseArgs): table?, string?
+---@field move                  fun(args?: { session_id?: string, before_session_id?: string }): table?, string?
+---@field transfer_window       fun(args: rex.session.TransferWindowArgs): { revision: integer, to_revision: integer }?, string?
+---@field attach_all            fun(args: { event_scope: "session" | "all" }): rex.session.ListResult?, string?
+---@field bootstrap             fun(args: rex.session.BootstrapArgs): rex.session.BootstrapResult?, string?
 ---@field view                  fun(args?: rex.session.Args): rex.SessionView?, string?
 ---@field list_blocks           fun(args?: rex.session.Args): rex.session.ListBlocksResult?, string?
 ---@field list_clients          fun(args?: rex.session.Args): rex.session.ListClientsResult?, string?
@@ -369,12 +458,47 @@
 ---@field attach                fun(args?: rex.session.Args): rex.session.AttachResult?, string?
 ---@field detach                fun(args?: rex.session.Args): table?, string?
 ---@field help                  fun(args?: rex.session.Args): table?, string?
+---@field [string]              fun(args?: table): table?, string? Other session methods are forwarded by name.
 
 -- Block calls fill session_id and block_id from the current context.
 -- Method parameters go beside the IDs, { block_id = id, data = "hello" },
 -- or inside args, { block_id = id, args = { data = "hello" } }.
 ---@class rex.Block
+---@overload fun(): rex.BlockHandle Raises an error when there is no current block.
+---@overload fun(target: rex.BlockTarget?, creator?: string): rex.BlockHandle?, string? Resolves the ID or label once. A creator restricts calls to blocks of that kind.
 ---@field call rex.BlockCall
+
+---@alias rex.BlockTarget string | rex.BlockHandle
+
+-- Call methods with a colon. Terminal methods apply to blocks created by com.superlogical.terminal.
+---@class rex.BlockHandle
+---@field id                     string
+---@field session_id             string
+---@field close                  fun(self: rex.BlockHandle, args?: { keep_last?: boolean, undoable_for_secs?: integer }): { block_id: string, revision: integer }?, string?
+---@field event                  fun(self: rex.BlockHandle, ev: { type: string, [string]: any }): true?, string?
+---@field call                   fun(self: rex.BlockHandle, name: string, args?: table): table?, string?
+---@field format                 fun(self: rex.BlockHandle, args?: rex.terminal.FormatArgs): rex.terminal.FormatResult?, string?
+---@field process                fun(self: rex.BlockHandle, args?: table): rex.terminal.ProcessResult?, string?
+---@field pwd                    fun(self: rex.BlockHandle, args?: table): rex.terminal.PwdResult?, string?
+---@field title                  fun(self: rex.BlockHandle, args?: table): rex.terminal.TitleResult?, string?
+---@field size                   fun(self: rex.BlockHandle, args?: table): rex.terminal.SizeResult?, string?
+---@field write                  fun(self: rex.BlockHandle, args: rex.terminal.WriteArgs): rex.terminal.WriteResult?, string?
+---@field input                  fun(self: rex.BlockHandle, args: rex.terminal.InputArgs): rex.terminal.WriteResult?, string?
+---@field reset                  fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field clear                  fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field resize                 fun(self: rex.BlockHandle, args: rex.TerminalSize): table?, string?
+---@field set_theme              fun(self: rex.BlockHandle, args?: rex.TerminalTheme): table?, string?
+---@field program_status         fun(self: rex.BlockHandle, args?: table): rex.terminal.ProgramStatusResult?, string?
+---@field program_resume_records fun(self: rex.BlockHandle, args?: table): rex.terminal.ProgramResumeRecordsResult?, string?
+---@field list_dir               fun(self: rex.BlockHandle, args?: rex.terminal.ListDirArgs): rex.terminal.ListDirResult?, string?
+---@field download_begin         fun(self: rex.BlockHandle, args: rex.terminal.DownloadArgs): rex.terminal.DownloadResult?, string?
+---@field upload_begin           fun(self: rex.BlockHandle, args: rex.terminal.UploadArgs): rex.terminal.UploadResult?, string?
+---@field input_mode             fun(self: rex.BlockHandle, args?: table): rex.terminal.InputModeResult?, string?
+---@field modes                  fun(self: rex.BlockHandle, args?: table): rex.terminal.ModesResult?, string?
+---@field ports                  fun(self: rex.BlockHandle, args?: table): rex.terminal.PortsResult?, string?
+---@field blob_read              fun(self: rex.BlockHandle, args?: rex.terminal.ReadArgs): rex.terminal.ReadResult?, string?
+---@field clipboard_read         fun(self: rex.BlockHandle, args?: rex.terminal.ReadArgs): rex.terminal.ReadResult?, string?
+---@field [string]               fun(self: rex.BlockHandle, args?: table): table?, string? Calls a method provided by the creator.
 
 ---@class rex.BlockCall
 ---@overload fun(creator: "com.superlogical.terminal", method: "format", args?: rex.terminal.FormatCallArgs | rex.terminal.FormatCall): rex.terminal.FormatResult?, string?
@@ -383,6 +507,7 @@
 ---@overload fun(creator: "com.superlogical.terminal", method: "title", args?: rex.terminal.CallArgs): rex.terminal.TitleResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "size", args?: rex.terminal.CallArgs): rex.terminal.SizeResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "write", args: rex.terminal.WriteCallArgs | rex.terminal.WriteCall): rex.terminal.WriteResult?, string?
+---@overload fun(creator: "com.superlogical.terminal", method: "input", args: rex.terminal.InputCallArgs | rex.terminal.InputCall): rex.terminal.WriteResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "reset", args?: rex.terminal.CallArgs): table?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "clear", args?: rex.terminal.CallArgs): table?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "resize", args: rex.terminal.ResizeCallArgs | rex.terminal.ResizeCall): table?, string?
@@ -418,22 +543,22 @@
 ---@overload fun(event: rex.EventName, handler: fun(ctx: rex.Context, ev: rex.Event))
 
 ---@class rex.Wait
----@overload fun(event: "terminal.bell" | "com.superlogical.terminal.bell", filter?: table | (fun(ev: rex.terminal.BellEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.BellEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.child_exited" | "com.superlogical.terminal.child_exited", filter?: table | (fun(ev: rex.terminal.ChildExitedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ChildExitedEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.clipboard_written" | "com.superlogical.terminal.clipboard_written", filter?: table | (fun(ev: rex.terminal.ClipboardWrittenEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ClipboardWrittenEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.desktop_notification" | "com.superlogical.terminal.desktop_notification", filter?: table | (fun(ev: rex.terminal.DesktopNotificationEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.DesktopNotificationEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.ports_changed" | "com.superlogical.terminal.ports_changed", filter?: table | (fun(ev: rex.terminal.PortsChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.PortsChangedEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.process_changed" | "com.superlogical.terminal.process_changed", filter?: table | (fun(ev: rex.terminal.ProcessChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ProcessChangedEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.program_status_changed" | "com.superlogical.terminal.program_status_changed", filter?: table | (fun(ev: rex.terminal.ProgramStatusChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ProgramStatusChangedEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.program_status_removed" | "com.superlogical.terminal.program_status_removed", filter?: table | (fun(ev: rex.terminal.ProgramStatusRemovedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ProgramStatusRemovedEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.program_resume_changed" | "com.superlogical.terminal.program_resume_changed", filter?: table | (fun(ev: rex.terminal.ProgramResumeChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ProgramResumeChangedEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.progress_report" | "com.superlogical.terminal.progress_report", filter?: table | (fun(ev: rex.terminal.ProgressReportEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ProgressReportEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.pwd_changed" | "com.superlogical.terminal.pwd_changed", filter?: table | (fun(ev: rex.terminal.PwdChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.PwdChangedEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.selection_copied" | "com.superlogical.terminal.selection_copied", filter?: table | (fun(ev: rex.terminal.SelectionCopiedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.SelectionCopiedEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.size_changed" | "com.superlogical.terminal.size_changed", filter?: table | (fun(ev: rex.terminal.SizeChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.SizeChangedEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.title_changed" | "com.superlogical.terminal.title_changed", filter?: table | (fun(ev: rex.terminal.TitleChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.TitleChangedEvent?, rex.Context | "timeout"
----@overload fun(event: "terminal.url_clicked" | "com.superlogical.terminal.url_clicked", filter?: table | (fun(ev: rex.terminal.UrlClickedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.UrlClickedEvent?, rex.Context | "timeout"
----@overload fun(event: rex.EventName, filter?: table | (fun(ev: rex.Event, ctx: rex.Context): boolean), timeout?: number): rex.Event?, rex.Context | "timeout"
+---@overload fun(event: "terminal.bell" | "com.superlogical.terminal.bell", filter?: number | table | (fun(ev: rex.terminal.BellEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.BellEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.child_exited" | "com.superlogical.terminal.child_exited", filter?: number | table | (fun(ev: rex.terminal.ChildExitedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ChildExitedEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.clipboard_written" | "com.superlogical.terminal.clipboard_written", filter?: number | table | (fun(ev: rex.terminal.ClipboardWrittenEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ClipboardWrittenEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.desktop_notification" | "com.superlogical.terminal.desktop_notification", filter?: number | table | (fun(ev: rex.terminal.DesktopNotificationEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.DesktopNotificationEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.ports_changed" | "com.superlogical.terminal.ports_changed", filter?: number | table | (fun(ev: rex.terminal.PortsChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.PortsChangedEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.process_changed" | "com.superlogical.terminal.process_changed", filter?: number | table | (fun(ev: rex.terminal.ProcessChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ProcessChangedEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.program_status_changed" | "com.superlogical.terminal.program_status_changed", filter?: number | table | (fun(ev: rex.terminal.ProgramStatusChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ProgramStatusChangedEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.program_status_removed" | "com.superlogical.terminal.program_status_removed", filter?: number | table | (fun(ev: rex.terminal.ProgramStatusRemovedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ProgramStatusRemovedEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.program_resume_changed" | "com.superlogical.terminal.program_resume_changed", filter?: number | table | (fun(ev: rex.terminal.ProgramResumeChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ProgramResumeChangedEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.progress_report" | "com.superlogical.terminal.progress_report", filter?: number | table | (fun(ev: rex.terminal.ProgressReportEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.ProgressReportEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.pwd_changed" | "com.superlogical.terminal.pwd_changed", filter?: number | table | (fun(ev: rex.terminal.PwdChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.PwdChangedEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.selection_copied" | "com.superlogical.terminal.selection_copied", filter?: number | table | (fun(ev: rex.terminal.SelectionCopiedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.SelectionCopiedEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.size_changed" | "com.superlogical.terminal.size_changed", filter?: number | table | (fun(ev: rex.terminal.SizeChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.SizeChangedEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.title_changed" | "com.superlogical.terminal.title_changed", filter?: number | table | (fun(ev: rex.terminal.TitleChangedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.TitleChangedEvent?, rex.Context | "timeout"
+---@overload fun(event: "terminal.url_clicked" | "com.superlogical.terminal.url_clicked", filter?: number | table | (fun(ev: rex.terminal.UrlClickedEvent, ctx: rex.Context): boolean), timeout?: number): rex.terminal.UrlClickedEvent?, rex.Context | "timeout"
+---@overload fun(event: rex.EventName, filter?: number | table | (fun(ev: rex.Event, ctx: rex.Context): boolean), timeout?: number): rex.Event?, rex.Context | "timeout"
 
 ---@class rex.terminal.BellEvent: rex.Event
 
@@ -511,6 +636,7 @@
 ---@field host_id?      string
 ---@field placement     string
 ---@field window_id?    string
+---@field layer_id?     string
 ---@field owner?        string
 
 ---@class rex.SessionView
@@ -614,6 +740,7 @@
 ---@field connected_at        string
 ---@field connection_state?   string
 ---@field connection_lost_at? string
+---@field session_ids?        string[] Included by client.list and client.inspect.
 
 ---@class rex.Principal
 ---@field kind         string
@@ -698,12 +825,46 @@
 ---@class rex.session.Args
 ---@field session_id? string
 
+---@class rex.session.Summary
+---@field session_id string
+---@field label      string
+
+---@class rex.session.ListResult
+---@field sessions rex.session.Summary[]
+
+---@class rex.session.CreateArgs
+---@field label?           string
+---@field initial_windows? { window_label?: string, layout: rex.Layout }[]
+---@field idempotency_key? string
+
+---@class rex.session.CreateResult
+---@field session_id       string
+---@field initial_windows? rex.session.NewWindowResult[]
+
+---@class rex.session.BootstrapArgs
+---@field event_scope           "session" | "all"
+---@field preferred_session_id? string
+---@field attach_session_ids?   string[]
+---@field data_tickets?         { creator_name: string, data_ref_id: string, subprotocol?: string }[]
+
+---@class rex.session.AttachedSession
+---@field session rex.session.Summary
+---@field view    rex.SessionView
+
+---@class rex.session.BootstrapResult
+---@field client_id          string
+---@field server_status      table
+---@field attach_all         rex.session.ListResult
+---@field selected_session?  rex.session.AttachedSession
+---@field attached_sessions? rex.session.AttachedSession[]
+---@field data_tickets?      { session_id: string, block_id: string, data_ref_id: string, subprotocol?: string, ticket: string, expires_in_ms: integer }[]
+
 ---@class rex.session.CreationArgs: rex.session.Args
 ---@field idempotency_key? string Up to 128 bytes. Retrying the same method with this key shortly after success returns the original result.
 
 ---@class rex.session.BlockArgs
 ---@field session_id? string
----@field block_id    string
+---@field block_id    rex.BlockTarget
 
 ---@class rex.session.WindowArgs
 ---@field session_id? string
@@ -730,12 +891,12 @@
 
 ---@class rex.session.OwnBlockArgs
 ---@field session_id? string
----@field block_ids?  string[]           Omit or leave empty for every block in the session.
+---@field block_ids?  rex.BlockTarget[]  Omit or leave empty for every block in the session.
 ---@field mode?       "take" | "request" take, the default, claims at once; request claims only blocks without an owner.
 
 ---@class rex.session.DisownBlockArgs
 ---@field session_id? string
----@field block_ids?  string[] Omit or leave empty for every block in the session.
+---@field block_ids?  rex.BlockTarget[] Omit or leave empty for every block in the session.
 
 ---@class rex.session.BlockOwnersResult
 ---@field blocks? rex.BlockOwner[]
@@ -765,7 +926,7 @@
 ---@field revision   integer
 
 ---@class rex.session.NewSplitArgs: rex.session.CreationArgs
----@field anchor_id? string
+---@field anchor_id? rex.BlockTarget
 ---@field window_id? string
 ---@field direction  "horizontal" | "vertical"
 ---@field side       "before" | "after"
@@ -799,15 +960,16 @@
 ---@field block_ids? string[]
 ---@field revision   integer
 
----@class rex.session.CloseWindowArgs
----@field session_id? string
----@field window_id?  string
----@field undoable?   boolean Keep the blocks running for about a minute, so client.undo_close can bring the window back; only for a client attached to the session.
+---@class rex.session.CloseArgs: rex.session.Args
+---@field undoable_for_secs? integer Seconds an attached client has to undo the close, up to 600. Zero or omitted closes immediately.
+
+---@class rex.session.CloseWindowArgs: rex.session.CloseArgs
+---@field window_id? string
 
 ---@class rex.session.MoveBlockArgs
 ---@field session_id?     string
----@field block_id        string
----@field anchor_block_id string
+---@field block_id        rex.BlockTarget
+---@field anchor_block_id rex.BlockTarget
 ---@field direction?      "horizontal" | "vertical"
 ---@field side?           "before" | "after"
 ---@field ratio?          number
@@ -819,12 +981,12 @@
 
 ---@class rex.session.SwapBlocksArgs
 ---@field session_id?    string
----@field block_id       string
----@field other_block_id string
+---@field block_id       rex.BlockTarget
+---@field other_block_id rex.BlockTarget
 
 ---@class rex.session.FloatBlockArgs
 ---@field session_id? string
----@field block_id    string
+---@field block_id    rex.BlockTarget
 ---@field bounds      rex.Bounds
 
 ---@class rex.session.FloatBlockResult
@@ -833,7 +995,7 @@
 
 ---@class rex.session.ZoomBlockArgs
 ---@field session_id? string
----@field block_id?   string
+---@field block_id?   rex.BlockTarget
 ---@field window_id?  string
 ---@field zoom?       boolean
 
@@ -845,8 +1007,8 @@
 ---@class rex.session.ResizePaneArgs
 ---@field session_id?     string
 ---@field direction       "horizontal" | "vertical"
----@field before_block_id string
----@field after_block_id  string
+---@field before_block_id rex.BlockTarget
+---@field after_block_id  rex.BlockTarget
 ---@field ratio           number
 
 ---@class rex.session.ResizeLayerArgs
@@ -858,6 +1020,10 @@
 ---@field session_id?       string
 ---@field window_id         string
 ---@field before_window_id? string
+
+---@class rex.session.TransferWindowArgs: rex.session.MoveWindowArgs
+---@field to_session_id string
+---@field focus?        boolean
 
 ---@class rex.session.FocusDirectionArgs
 ---@field session_id? string
@@ -875,17 +1041,15 @@
 
 ---@class rex.session.SetBlockLabelArgs
 ---@field session_id? string
----@field block_id    string
+---@field block_id    rex.BlockTarget
 ---@field label?      string
 
 ---@class rex.session.AttachResult
 ---@field client_id string
 ---@field view      rex.SessionView
 
----@class rex.terminal.FormatCall
----@field session_id? string
----@field block_id?   string
----@field args?       rex.terminal.FormatCallArgs
+---@class rex.terminal.FormatCall: rex.terminal.CallArgs
+---@field args?       rex.terminal.FormatArgs
 
 ---@class rex.terminal.FormatResult
 ---@field content string
@@ -895,7 +1059,7 @@
 
 ---@class rex.terminal.CallArgs
 ---@field session_id? string
----@field block_id?   string
+---@field block_id?   rex.BlockTarget
 
 ---@class rex.terminal.ProcessResult
 ---@field last_exit?  rex.ExitStatus    Absent while the terminal program is still running.
@@ -920,24 +1084,18 @@
 ---@field owner?         string
 ---@field desired        rex.TerminalDesiredSize[]
 
----@class rex.terminal.WriteCall
----@field session_id? string
----@field block_id?   string
----@field args        rex.terminal.WriteCallArgs
+---@class rex.terminal.WriteCall: rex.terminal.CallArgs
+---@field args        rex.terminal.WriteArgs
 
 ---@class rex.terminal.WriteResult
 ---@field bytes_written integer
 
----@class rex.terminal.ResizeCall
----@field session_id? string
----@field block_id?   string
+---@class rex.terminal.ResizeCall: rex.terminal.CallArgs
 ---@field args        rex.TerminalSize
 
 ---@class rex.terminal.ResizeCallArgs: rex.terminal.CallArgs, rex.TerminalSize
 
----@class rex.terminal.SetThemeCall
----@field session_id? string
----@field block_id?   string
+---@class rex.terminal.SetThemeCall: rex.terminal.CallArgs
 ---@field args?       rex.TerminalTheme
 
 ---@class rex.terminal.SetThemeCallArgs: rex.terminal.CallArgs, rex.TerminalTheme
@@ -948,10 +1106,8 @@
 ---@class rex.terminal.ProgramResumeRecordsResult
 ---@field records rex.ProgramResumeRecord[] Newest report first; empty when the terminal has none.
 
----@class rex.terminal.ListDirCall
----@field session_id? string
----@field block_id?   string
----@field args?       rex.terminal.ListDirCallArgs
+---@class rex.terminal.ListDirCall: rex.terminal.CallArgs
+---@field args?       rex.terminal.ListDirArgs
 
 ---@class rex.terminal.ListDirResult
 ---@field path      string
@@ -997,10 +1153,8 @@
 ---@field ticket        string  Single-use data stream ticket.
 ---@field expires_in_ms integer Ticket lifetime.
 
----@class rex.terminal.ReadCall
----@field session_id? string
----@field block_id?   string
----@field args?       rex.terminal.ReadCallArgs
+---@class rex.terminal.ReadCall: rex.terminal.CallArgs
+---@field args?       rex.terminal.ReadArgs
 
 -- The server keeps a blob for about five minutes and a clipboard copy for about a minute.
 ---@class rex.terminal.ReadResult
@@ -1039,13 +1193,18 @@
 ---@field first_seen_at string  RFC 3339 timestamp.
 ---@field pid?          integer Absent when the holder is unknown, such as a server started with sudo.
 
----@class rex.terminal.ReadCallArgs: rex.terminal.CallArgs
+---@class rex.terminal.ReadCallArgs: rex.terminal.CallArgs, rex.terminal.ReadArgs
+
+---@class rex.terminal.ReadArgs
 ---@field id?        integer Zero or absent reads the newest result.
 ---@field offset?    integer Bytes from the start of the result.
 ---@field max_bytes? integer Defaults to 49152 and is capped at 983040.
 
----@class rex.terminal.FormatCallArgs: rex.terminal.CallArgs
----@field format?                 string
+---@class rex.terminal.FormatCallArgs: rex.terminal.CallArgs, rex.terminal.FormatArgs
+
+---@class rex.terminal.FormatArgs
+---@field format?                 "text" | "html" | "vt"
+---@field area?                   rex.terminal.FormatArea
 ---@field trim?                   boolean
 ---@field unwrap?                 boolean
 ---@field extra_charsets?         boolean
@@ -1062,10 +1221,31 @@
 ---@field extra_tabstops?         boolean
 ---@field max_bytes?              integer
 
----@class rex.terminal.WriteCallArgs: rex.terminal.CallArgs
+---@class rex.terminal.WriteCallArgs: rex.terminal.CallArgs, rex.terminal.WriteArgs
+
+---@class rex.terminal.WriteArgs
 ---@field data string
 
----@class rex.terminal.ListDirCallArgs: rex.terminal.CallArgs
+---@class rex.terminal.FormatArea
+---@field from?      rex.terminal.Position Defaults to the start of scrollback.
+---@field to?        rex.terminal.Position Defaults to the last cell of the live screen.
+---@field rectangle? boolean               Read a rectangle between the endpoints. Both endpoints are inclusive.
+
+---@alias rex.terminal.Position "cursor" | { tag: "active" | "screen" | "history", x: integer, y: integer }
+
+---@alias rex.terminal.InputPart { text: string } | { paste: string } | { key: string }
+
+---@class rex.terminal.InputCallArgs: rex.terminal.CallArgs, rex.terminal.InputArgs
+
+---@class rex.terminal.InputArgs
+---@field parts rex.terminal.InputPart[] Sent together, in order. Each part has exactly one of text, paste, or key.
+
+---@class rex.terminal.InputCall: rex.terminal.CallArgs
+---@field args rex.terminal.InputArgs
+
+---@class rex.terminal.ListDirCallArgs: rex.terminal.CallArgs, rex.terminal.ListDirArgs
+
+---@class rex.terminal.ListDirArgs
 ---@field path?   string
 ---@field prefix? string
 ---@field limit?  integer

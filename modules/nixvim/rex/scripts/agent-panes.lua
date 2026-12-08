@@ -6,12 +6,15 @@
 local TERMINAL = "com.superlogical.terminal"
 local AGENT_APPS = { ["claude-code"] = true, codex = true, omp = true, opencode = true, pi = true }
 
----@param block rex.BlockInfo
+---@param block rex.BlockInfo?
 local function agent_in(block)
-	local status = rex.block.call(TERMINAL, "program_status", { block_id = block.block_id })
-	local pane = rex.block.call(TERMINAL, "process", { block_id = block.block_id })
+	if not block or block.creator_name ~= TERMINAL or not block.window_id then return end
+	local terminal = block.block_id and rex.block(block.block_id, TERMINAL)
+	if not terminal then return end
+	local pane = terminal:process()
 	local foreground = pane and pane.foreground
 	if not foreground then return end
+	local status = terminal:program_status()
 	for _, record in ipairs(status and status.records or {}) do
 		local is_agent = AGENT_APPS[record.effective_app or record.app]
 		local runs_in_foreground = record.owner and record.owner.pid == foreground.pid
@@ -21,7 +24,7 @@ local function agent_in(block)
 				title = record.title or record.effective_app or record.app,
 				cwd = foreground.cwd,
 				label = block.label
-			}
+			}, terminal
 		end
 	end
 end
@@ -29,17 +32,11 @@ end
 local function session_agents()
 	local agents = {}
 	for _, block in ipairs(assert(rex.session.list_blocks {}).blocks or {}) do
-		local agent = block.creator_name == TERMINAL and block.window_id and agent_in(block)
+		local agent = agent_in(block)
 		if agent then table.insert(agents, agent) end
 	end
 	if #agents == 0 then error("there is no agent in this session", 0) end
 	return agents
-end
-
-local function find(agents, block_id)
-	for _, agent in ipairs(agents) do
-		if agent.block_id == block_id then return agent end
-	end
 end
 
 local function relative(path, dir)
@@ -57,20 +54,12 @@ local function mention(file, cwd, first, last)
 	return "@" .. reference
 end
 
-local function paste(block_id, text)
-	assert(rex.call("block.event", {
-			session_id = rex.session_id,
-			block_id = block_id,
-			event = { type = "paste", payload = { text = text } }
-		}))
-end
-
 local args = rex.args
-local agents = session_agents()
-if not args.to then return agents end
+if not args.to then return session_agents() end
 
-local agent = find(agents, args.to)
-if not agent then return { sent = false } end
+local target = rex.session.describe_block { block_id = args.to }
+local agent, terminal = agent_in(target and target.block)
+if not agent or not terminal then return { sent = false } end
 
 local mentions = {
 	file = mention(args.file, agent.cwd),
@@ -79,6 +68,6 @@ local mentions = {
 local text = (args.text or "{this}"):gsub("{(%a+)}", mentions)
 -- A trailing space keeps the cursor off a mention, so the agent's file completion stays closed.
 if not text:find("%s$") then text = text .. " " end
-paste(agent.block_id, text)
-assert(rex.session.focus_block { block_id = agent.block_id })
+assert(terminal:input { parts = { { paste = text } } })
+assert(rex.session.focus_block { block_id = terminal })
 return { sent = true }
