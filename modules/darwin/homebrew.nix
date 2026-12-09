@@ -17,7 +17,6 @@ let
     # "neovide-app" # depends on nvim
     "orbstack"
     "orchard"
-    # "terminal-browser"
     "visual-studio-code"
 
     # Fonts
@@ -39,7 +38,7 @@ let
     # System and hardware
     "istat-menus"
     "keyboardcleantool"
-    # "little-snitch" # beta now
+    "little-snitch"
     "mole-app"
     "omniwm"
     "onyx"
