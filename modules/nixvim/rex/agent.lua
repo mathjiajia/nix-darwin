@@ -7,7 +7,7 @@ local agent
 -- The Rex script turns {file} and {this} into @-mentions of the file and of the line or selection.
 local prompts = {
 	{ name = "changes", template = "Review my changes" },
-	{ name = "diagnostics", template = "Fix the diagnostics in {file}\n{diagnostics}" },
+	{ name = "diagnostics", template = "Fix the diagnostics in {this}\n{diagnostics}" },
 	{ name = "explain", template = "Explain {this}" },
 	{ name = "fix", template = "Fix {this}" },
 	{ name = "optimize", template = "How can {this} be optimized?" }
@@ -132,11 +132,10 @@ end
 -- As in sidekick.nvim, send_prompt fills in each prompt before the menu opens and leaves out the prompts it can't fill.
 local function send_prompt()
 	if not buffer_file() then return notify("This buffer has no file") end
-	local selected = in_visual_mode()
 	local first_mark, last_mark = line_marks()
 	local first, last = vim.fn.line(first_mark), vim.fn.line(last_mark)
 	-- Read diagnostics before saving, because they don't move with the formatter's changes.
-	local filled = { diagnostics = diagnostics_text(selected and first or 1, selected and last or vim.fn.line("$")) }
+	local filled = { diagnostics = diagnostics_text(first, last) }
 	local shown = { file = shown_mention(), this = shown_mention(first, last) }
 
 	local items = {}

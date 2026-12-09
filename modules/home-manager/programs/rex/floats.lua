@@ -125,9 +125,15 @@ local function open_in(nvim, files, line)
 	local expr = ("execute(%s .. ' ' .. join(map([%s], 'fnameescape(v:val)')))"):format(
 		vim_string(drop), table.concat(quoted, ", ")
 	)
-	local sent, err = rex.exec.session({ "sh", "-c", NVIM_REMOTE_EXPR, "nvim-remote", tostring(nvim.pid), nvim.path or "nvim", expr }, {
-		timeout = 3
-	})
+	local sent, err = rex.exec.session({
+		"sh",
+		"-c",
+		NVIM_REMOTE_EXPR,
+		"nvim-remote",
+		tostring(nvim.pid),
+		nvim.path or "nvim",
+		expr
+	}, { timeout = 3 })
 	if sent and sent.ok then return true end
 	return false, "Neovim did not open the files: " .. (sent and sent.output or err or "it did not start")
 end

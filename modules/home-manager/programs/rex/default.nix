@@ -9,7 +9,6 @@ let
   files = [
     "floats.lua"
     ".emmyrc.json"
-    "codex-resume.sh"
   ];
   rexProjects = pkgs.fetchFromGitHub {
     owner = "almonk";

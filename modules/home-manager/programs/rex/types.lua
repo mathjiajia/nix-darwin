@@ -43,33 +43,33 @@
 
 -- Client methods use ctx.client_id unless client_id is supplied explicitly.
 ---@class rex.Client
----@field queue      fun(name: string, args?: table) In a config action, runs after the action succeeds; immediate in scripts. Raises an error when no client can be asked.
+---@field queue      fun(name: string, args?: table)                                                                                                                                                In a config action, runs after the action succeeds; immediate in scripts. Raises an error when no client can be asked.
 ---@field inspect    fun(args?: { client_id?: string }): { client: rex.ConnectedClient, actions?: rex.ClientAction[] }?, string?
 ---@field perform    fun(args: rex.client.PerformArgs): { performed_by: string, result?: any }?, string?
 ---@field list       fun(args?: { client_id?: string, session_id?: string, kinds?: string[] }): rex.session.ListClientsResult?, string?
----@field set_label  fun(args: { label: string }): table?, string? Sets the calling config client's label. An empty label clears it.
----@field undo_close fun(args?: table): { session_id?: string, window_id?: string, block_id?: string }?, string? Reopens the calling config client's most recent undoable close.
----@field action     fun(args: rex.client.ActionArgs): { result?: any, client_actions: { action: string, args?: table }[], ordered_after?: string }?, string?
+---@field set_label  fun(args: { label: string }): table?, string?                                                                                                                                  Sets the calling config client's label. An empty label clears it.
+---@field undo_close fun(args?: table): { session_id?: string, window_id?: string, block_id?: string }?, string?                                                                                    Reopens the calling config client's most recent undoable close.
+---@field action     fun(args: rex.client.ActionArgs): { result?: any, client_actions: { action: string, args?: table } [], ordered_after?: string }?, string?
 ---@field key        fun(args: { client_id?: string, session_id: string, key: rex.client.Key, block_id?: rex.BlockTarget, prefix?: string[] }): { handled: boolean }?, string?
 ---@field keymap     fun(args?: rex.client.KeymapArgs): rex.client.KeymapResult?, string?
 ---@field reply      fun(args: { client_id?: string, call_id: string, result?: any, error?: { code: string, message: string } }): table?, string?
----@field set_script fun(args: { client_id?: string, scripts: { name?: string, source: string }[] }): { bindings?: string[], all_keys?: boolean, diagnostics?: rex.client.Diagnostic[] }?, string?
----@field [string]   fun(args?: table): table?, string? Other client methods are forwarded by name.
+---@field set_script fun(args: { client_id?: string, scripts: { name?: string, source: string } [] }): { bindings?: string[], all_keys?: boolean, diagnostics?: rex.client.Diagnostic[] }?, string?
+---@field [string]   fun(args?: table): table?, string?                                                                                                                                             Other client methods are forwarded by name.
 
 ---@class rex.client.ActionRequest
----@field action       string
----@field client_id?   string
----@field args?        table
----@field session_id?  string
----@field block_id?    rex.BlockTarget
----@field origin?      string
+---@field action      string
+---@field client_id?  string
+---@field args?       table
+---@field session_id? string
+---@field block_id?   rex.BlockTarget
+---@field origin?     string
 
 ---@class rex.client.ActionArgs: rex.client.ActionRequest
----@field server?      string
----@field servers?     { name: string, id: string }[]
+---@field server?  string
+---@field servers? { name: string, id: string } []
 
 ---@class rex.client.PerformArgs: rex.client.ActionRequest
----@field timeout_ms?  integer Defaults to 10000, up to 30000.
+---@field timeout_ms? integer Defaults to 10000, up to 30000.
 
 ---@class rex.client.Key
 ---@field key                 string
@@ -95,7 +95,7 @@
 ---@field bindings    rex.client.Binding[]
 ---@field diagnostics rex.client.Diagnostic[]
 ---@field actions?    rex.ClientAction[]
----@field modes?      { name: string, exclusive: boolean, blocked?: string[][] }[]
+---@field modes?      { name: string, exclusive: boolean, blocked?: string[][] } []
 ---@field config      { path: string, exists: boolean, generation: integer, instance_id: string, hash: string }
 
 ---@class rex.ClientAction
@@ -142,7 +142,7 @@
 
 -- placeholder and value apply to the field that filters the list.
 ---@class rex.ui.PickOptions: rex.ui.InputPrompt
----@field items (rex.ui.Item | string)[] Up to 2,000 items in display order. A string supplies both the id and title.
+---@field items(rex.ui.Item | string)[] Up to 2,000 items in display order. A string supplies both the id and title.
 
 ---@class rex.ui.PickPrompt: rex.ui.PickOptions
 ---@field multiple?    false
@@ -329,21 +329,21 @@
 
 ---@class rex.Exec
 ---@overload fun(argv: string[], opts?: rex.ExecOptions): rex.ExecResult?, string?
----@field start fun(argv: string[], opts?: rex.ExecStartOptions): rex.ProcessHandle?, string?
+---@field start   fun(argv: string[], opts?: rex.ExecStartOptions): rex.ProcessHandle?, string?
 ---@field session fun(argv: string[], opts?: rex.ExecSessionOptions): rex.ExecSessionResult?, string? Runs on the session's host.
 
 ---@class rex.ExecSessionOptions
----@field cwd?         string Working directory. Overrides block.
----@field block?       string | { id: string } Start in this terminal's working directory. For a block handle, pass its id.
+---@field cwd?         string                        Working directory. Overrides block.
+---@field block?       string | { id: string }       Start in this terminal's working directory. For a block handle, pass its id.
 ---@field env?         table<string, string | false>
----@field interactive? boolean Load the shell's interactive startup files.
----@field timeout?     number Seconds to wait. Defaults to 10.
----@field max_bytes?   integer Maximum number of output bytes to return.
+---@field interactive? boolean                       Load the shell's interactive startup files.
+---@field timeout?     number                        Seconds to wait. Defaults to 10.
+---@field max_bytes?   integer                       Maximum number of output bytes to return.
 
 ---@class rex.ExecSessionResult
 ---@field code       integer Exit status, or -1 on a signal or timeout.
 ---@field ok         boolean
----@field output     string Terminal output without colors.
+---@field output     string  Terminal output without colors.
 ---@field timed_out? true
 ---@field truncated? true
 
@@ -458,7 +458,7 @@
 ---@field attach                fun(args?: rex.session.Args): rex.session.AttachResult?, string?
 ---@field detach                fun(args?: rex.session.Args): table?, string?
 ---@field help                  fun(args?: rex.session.Args): table?, string?
----@field [string]              fun(args?: table): table?, string? Other session methods are forwarded by name.
+---@field [string]              fun(args?: table): table?, string?                                                               Other session methods are forwarded by name.
 
 -- Block calls fill session_id and block_id from the current context.
 -- Method parameters go beside the IDs, { block_id = id, data = "hello" },
@@ -498,7 +498,7 @@
 ---@field ports                  fun(self: rex.BlockHandle, args?: table): rex.terminal.PortsResult?, string?
 ---@field blob_read              fun(self: rex.BlockHandle, args?: rex.terminal.ReadArgs): rex.terminal.ReadResult?, string?
 ---@field clipboard_read         fun(self: rex.BlockHandle, args?: rex.terminal.ReadArgs): rex.terminal.ReadResult?, string?
----@field [string]               fun(self: rex.BlockHandle, args?: table): table?, string? Calls a method provided by the creator.
+---@field [string]               fun(self: rex.BlockHandle, args?: table): table?, string?                                                                                  Calls a method provided by the creator.
 
 ---@class rex.BlockCall
 ---@overload fun(creator: "com.superlogical.terminal", method: "format", args?: rex.terminal.FormatCallArgs | rex.terminal.FormatCall): rex.terminal.FormatResult?, string?
@@ -740,7 +740,7 @@
 ---@field connected_at        string
 ---@field connection_state?   string
 ---@field connection_lost_at? string
----@field session_ids?        string[] Included by client.list and client.inspect.
+---@field session_ids?        string[]           Included by client.list and client.inspect.
 
 ---@class rex.Principal
 ---@field kind         string
@@ -834,7 +834,7 @@
 
 ---@class rex.session.CreateArgs
 ---@field label?           string
----@field initial_windows? { window_label?: string, layout: rex.Layout }[]
+---@field initial_windows? { window_label?: string, layout: rex.Layout } []
 ---@field idempotency_key? string
 
 ---@class rex.session.CreateResult
@@ -845,7 +845,7 @@
 ---@field event_scope           "session" | "all"
 ---@field preferred_session_id? string
 ---@field attach_session_ids?   string[]
----@field data_tickets?         { creator_name: string, data_ref_id: string, subprotocol?: string }[]
+---@field data_tickets?         { creator_name: string, data_ref_id: string, subprotocol?: string } []
 
 ---@class rex.session.AttachedSession
 ---@field session rex.session.Summary
@@ -857,7 +857,7 @@
 ---@field attach_all         rex.session.ListResult
 ---@field selected_session?  rex.session.AttachedSession
 ---@field attached_sessions? rex.session.AttachedSession[]
----@field data_tickets?      { session_id: string, block_id: string, data_ref_id: string, subprotocol?: string, ticket: string, expires_in_ms: integer }[]
+---@field data_tickets?      { session_id: string, block_id: string, data_ref_id: string, subprotocol?: string, ticket: string, expires_in_ms: integer } []
 
 ---@class rex.session.CreationArgs: rex.session.Args
 ---@field idempotency_key? string Up to 128 bytes. Retrying the same method with this key shortly after success returns the original result.
@@ -1049,7 +1049,7 @@
 ---@field view      rex.SessionView
 
 ---@class rex.terminal.FormatCall: rex.terminal.CallArgs
----@field args?       rex.terminal.FormatArgs
+---@field args? rex.terminal.FormatArgs
 
 ---@class rex.terminal.FormatResult
 ---@field content string
@@ -1085,18 +1085,18 @@
 ---@field desired        rex.TerminalDesiredSize[]
 
 ---@class rex.terminal.WriteCall: rex.terminal.CallArgs
----@field args        rex.terminal.WriteArgs
+---@field args rex.terminal.WriteArgs
 
 ---@class rex.terminal.WriteResult
 ---@field bytes_written integer
 
 ---@class rex.terminal.ResizeCall: rex.terminal.CallArgs
----@field args        rex.TerminalSize
+---@field args rex.TerminalSize
 
 ---@class rex.terminal.ResizeCallArgs: rex.terminal.CallArgs, rex.TerminalSize
 
 ---@class rex.terminal.SetThemeCall: rex.terminal.CallArgs
----@field args?       rex.TerminalTheme
+---@field args? rex.TerminalTheme
 
 ---@class rex.terminal.SetThemeCallArgs: rex.terminal.CallArgs, rex.TerminalTheme
 
@@ -1107,7 +1107,7 @@
 ---@field records rex.ProgramResumeRecord[] Newest report first; empty when the terminal has none.
 
 ---@class rex.terminal.ListDirCall: rex.terminal.CallArgs
----@field args?       rex.terminal.ListDirArgs
+---@field args? rex.terminal.ListDirArgs
 
 ---@class rex.terminal.ListDirResult
 ---@field path      string
@@ -1154,7 +1154,7 @@
 ---@field expires_in_ms integer Ticket lifetime.
 
 ---@class rex.terminal.ReadCall: rex.terminal.CallArgs
----@field args?       rex.terminal.ReadArgs
+---@field args? rex.terminal.ReadArgs
 
 -- The server keeps a blob for about five minutes and a clipboard copy for about a minute.
 ---@class rex.terminal.ReadResult
