@@ -35,6 +35,7 @@ input="$summary_of_all_files"$'\n\n'"$patch"
 
 case $provider in
 anthropic)
+	# New item: security add-generic-password -D "secure note" -s "ANTHROPIC_API_KEY" -a "ANTHROPIC_API_KEY" -w
 	key=$(security find-generic-password -s ANTHROPIC_API_KEY -a ANTHROPIC_API_KEY -w)
 	url=https://api.anthropic.com/v1/messages
 	headers="x-api-key: $key"$'\n''anthropic-version: 2026-10-21'
@@ -49,7 +50,6 @@ anthropic)
 	;;
 openai)
 	# New item: security add-generic-password -D "secure note" -s "OPENAI_API_KEY" -a "OPENAI_API_KEY" -w
-	# For keys over 128 bytes, supply the full value to security -i on stdin.
 	key=$(security find-generic-password -s "OPENAI_API_KEY" -w)
 	url=https://api.openai.com/v1/responses
 	headers="authorization: Bearer $key"
