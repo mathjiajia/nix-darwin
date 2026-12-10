@@ -1,6 +1,7 @@
 local block = vim.env.REX_BLOCK
 if not block then return end
 
+local async = vim.async
 local agent
 
 -- The menu lists the prompts in this order.
@@ -17,14 +18,31 @@ local function notify(msg, level)
 	vim.notify(msg, level or vim.log.levels.WARN, { title = "Agent" })
 end
 
-local function rex(args, stdin, on_success)
-	vim.system(
-		{ "rex", unpack(args) }, { stdin = stdin, text = true },
-		vim.schedule_wrap(function (result)
-			if result.code ~= 0 then return notify(vim.trim(result.stderr)) end
-			if on_success then on_success(vim.json.decode(result.stdout)) end
-		end)
-	)
+local TIMEOUT_MS = 5000
+local queue = async.semaphore(1)
+
+-- Runs fn in a task. Tasks run one at a time, in the order the person started them.
+-- A second key press waits for the first one's agent instead of opening a second menu.
+local function run(fn)
+	async.run(function () queue:with(fn) end):raise_on_error()
+end
+
+-- rex, pick_agent and send must run inside a task.
+
+-- Returns the decoded reply. When rex fails, it notifies and returns nil.
+local function rex(args, stdin)
+	local opts = { stdin = stdin, text = true, timeout = TIMEOUT_MS }
+	-- vim.system raises an error when it can't start rex.
+	local started, result = async.pawait(3, vim.system, { "rex", unpack(args) }, opts)
+	-- vim.system resumes the task in a fast context, where Neovim rejects most API calls.
+	async.await(vim.schedule)
+	if not started then return notify("Could not run rex: " .. tostring(result)) end
+	-- vim.system reports a timeout as code 124.
+	if result.code == 124 then return notify(("rex did not answer within %d seconds"):format(TIMEOUT_MS / 1000)) end
+	if result.code ~= 0 then return notify(vim.trim(result.stderr)) end
+	local decoded, reply = pcall(vim.json.decode, result.stdout)
+	if not decoded then return notify("rex gave a reply that is not JSON: " .. vim.trim(result.stdout)) end
+	return reply
 end
 
 local function buffer_file()
@@ -54,35 +72,32 @@ end
 -- default.nix installs the Rex script on Neovim's runtime path, at rex/agent-panes.lua.
 local script = vim.api.nvim_get_runtime_file("rex/agent-panes.lua", false)[1]
 
--- Calls on_pick with the session's only agent, or with the one the person picks.
-local function pick_agent(on_pick)
-	rex({ "do", script, "-b", block, "--json" }, nil, function (agents)
-		if #agents == 1 then return on_pick(agents[1]) end
-		vim.ui.select(agents, {
-			prompt = "Agent",
-			format_item = function (item) return item.title .. "  " .. (item.cwd or item.label) end
-		}, function (choice)
-			if not choice then return end
-			on_pick(choice)
-		end)
-	end)
+-- Returns the session's only agent, or the one the person picks. Returns nil when they pick none.
+local function pick_agent()
+	local agents = rex({ "do", script, "-b", block, "--json" })
+	if not agents then return end
+	if #agents == 1 then return agents[1] end
+	local choice = async.await(3, vim.ui.select, agents, {
+		prompt = "Agent",
+		format_item = function (item) return item.title .. "  " .. (item.cwd or item.label) end
+	})
+	return choice
 end
 
 -- Sends to the remembered agent. Without a remembered agent, or when it has closed, it picks one with pick_agent.
-local function send(args, just_picked)
+local function send(args)
+	local just_picked = not agent
 	if not agent then
-		return pick_agent(function (picked)
-			agent = picked.block_id
-			send(args, true)
-		end)
+		local picked = pick_agent()
+		if not picked then return end
+		agent = picked.block_id
 	end
 	args.to = agent
-	rex({ "do", script, "-b", block, "--args", "-", "--json" }, vim.json.encode(args), function (reply)
-		if reply.sent then return end
-		agent = nil
-		if just_picked then return notify("The agent closed before the text reached it") end
-		send(args)
-	end)
+	local reply = rex({ "do", script, "-b", block, "--args", "-", "--json" }, vim.json.encode(args))
+	if not reply or reply.sent then return end
+	agent = nil
+	if just_picked then return notify("The agent closed before the text reached it") end
+	send(args)
 end
 
 local function send_file(first_mark, last_mark, text)
@@ -93,11 +108,13 @@ local function send_file(first_mark, last_mark, text)
 		-- Read the marks after saving. The formatter may move lines, and the marks move with them.
 		args.line_start, args.line_end = vim.fn.line(first_mark), vim.fn.line(last_mark)
 	end
-	send(args)
+	run(function () send(args) end)
 end
 
 local function select_agent()
-	pick_agent(function (picked)
+	run(function ()
+		local picked = pick_agent()
+		if not picked then return end
 		agent = picked.block_id
 		notify("Sending to " .. picked.title, vim.log.levels.INFO)
 	end)
