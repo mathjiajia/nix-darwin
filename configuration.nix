@@ -50,6 +50,7 @@ in
   nix-homebrew = {
     enable = true;
     inherit user;
+    enableFishIntegration = false;
   };
 
   home-manager = {

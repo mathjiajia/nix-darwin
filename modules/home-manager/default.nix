@@ -12,6 +12,7 @@
 
     ./programs/fzf.nix
     ./programs/git
+    ./programs/neovide.nix
     ./programs/rex
     ./programs/yazi
 

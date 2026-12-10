@@ -6,10 +6,6 @@
   ...
 }:
 let
-  files = [
-    "floats.lua"
-    ".emmyrc.json"
-  ];
   rexProjects = pkgs.fetchFromGitHub {
     owner = "almonk";
     repo = "rex-projects";
@@ -38,12 +34,9 @@ in
 
   xdg.configFile = {
     "rex/projects.lua".source = "${rexProjects}/projects.lua";
-    "fish/completions/rex.fish".text = # fish
-      ''
-        rex completion fish | source
-      '';
-  }
-  // lib.listToAttrs (map (f: lib.nameValuePair "rex/${f}" { source = ./. + "/${f}"; }) files);
+    "rex/floats.lua".source = ./floats.lua;
+    "rex/.emmyrc.json".source = ./.emmyrc.json;
+  };
 
   programs.lazygit.settings.os = {
     edit = "${rexEdit} -- {{filename}}";

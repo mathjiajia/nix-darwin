@@ -8,7 +8,9 @@ let
   allMacs = [
     # AI
     "chatgpt"
+    "codex"
     "claude"
+    "claude-code@latest"
     "magpie"
 
     # Development
@@ -17,6 +19,7 @@ let
     # "neovide-app" # depends on nvim
     "orbstack"
     "orchard"
+    "rex-app"
     "terminal-browser"
     "visual-studio-code"
 
@@ -91,6 +94,7 @@ in
 {
   homebrew = {
     enable = true;
+    enableFishIntegration = true;
     onActivation.cleanup = "uninstall";
     casks =
       allMacs

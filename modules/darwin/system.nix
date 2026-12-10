@@ -84,12 +84,12 @@
       "com.apple.finder" = {
         RelativeDates = false;
       };
-      "com.apple.SoftwareUpdate" = {
-        AutomaticCheckEnabled = false;
-        AutomaticDownload = 0;
-        CriticalUpdateInstall = 1;
-      };
       "com.apple.TimeMachine".DoNotOfferNewDisksForBackup = true;
+    };
+
+    CustomSystemPreferences."/Library/Preferences/com.apple.SoftwareUpdate" = {
+      AutomaticDownload = false;
+      CriticalUpdateInstall = true;
     };
   };
 

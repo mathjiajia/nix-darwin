@@ -37,5 +37,7 @@
 
   extraFiles = {
     "after/ftplugin".source = ./after_ftplugin;
+    "ginit.vim".source = ./ginit.vim;
+    "queries/latex/highlights.scm".source = ./queries/latex/highlights.scm;
   };
 }
