@@ -17,6 +17,7 @@ local function notify(msg, level)
 end
 
 local TIMEOUT_MS = 5000
+local TIMED_OUT = 124
 local queue = async.semaphore(1)
 
 local function run(fn)
@@ -29,7 +30,7 @@ local function rex(args, stdin)
 	-- vim.system resumes the task in a fast context, where Neovim rejects most API calls.
 	async.await(vim.schedule)
 	if not started then return notify("Could not run rex: " .. tostring(result)) end
-	if result.code == 124 then return notify(("rex did not answer within %d seconds"):format(TIMEOUT_MS / 1000)) end
+	if result.code == TIMED_OUT then return notify(("rex did not answer within %d seconds"):format(TIMEOUT_MS / 1000)) end
 	if result.code ~= 0 then return notify(vim.trim(result.stderr)) end
 	local decoded, reply = pcall(vim.json.decode, result.stdout)
 	if not decoded then return notify("rex gave a reply that is not JSON: " .. vim.trim(result.stdout)) end
@@ -132,19 +133,28 @@ local function shown_mention(first, last)
 	return "@" .. reference
 end
 
+local PLACEHOLDER = "{(%a+)}"
+
+local function can_fill(template, values)
+	for name in template:gmatch(PLACEHOLDER) do
+		if not values[name] then return false end
+	end
+	return true
+end
+
 local function send_prompt()
 	if not buffer_file() then return notify("This buffer has no file") end
 	local first_mark, last_mark = line_marks()
 	local first, last = vim.fn.line(first_mark), vim.fn.line(last_mark)
 	-- Read diagnostics before saving, because they don't move with the formatter's changes.
 	local filled = { diagnostics = diagnostics_text(first, last) }
-	local shown = { file = shown_mention(), this = shown_mention(first, last) }
+	local shown = vim.tbl_extend("error", filled, { file = shown_mention(), this = shown_mention(first, last) })
 
 	local items = {}
 	for _, prompt in ipairs(prompts) do
-		local text = prompt.template:gsub("{(%a+)}", filled)
-		local preview = text:gsub("{(%a+)}", shown)
-		if not preview:find("{%a+}") then
+		if can_fill(prompt.template, shown) then
+			local text = prompt.template:gsub(PLACEHOLDER, filled)
+			local preview = prompt.template:gsub(PLACEHOLDER, shown)
 			table.insert(items, { name = prompt.name, template = prompt.template, text = text, preview = { text = preview } })
 		end
 	end

@@ -127,34 +127,36 @@
         		end
         	end
 
-        	local function buf_find_envs()
+        	local function with_environments(use)
         		local win = vim.api.nvim_get_current_win()
-        		client:exec_cmd({
-        			command = "texlab.findEnvironments",
-        			arguments = { vim.lsp.util.make_position_params(win, client.offset_encoding) }
-        		},
-        			{ bufnr = bufnr }, function (err, result)
-        				if err then
-        					return vim.notify(err.code .. ": " .. err.message, vim.log.levels.ERROR)
-        				end
-        				if #result == 0 then
-        					return vim.notify("No environment found", vim.log.levels.WARN)
-        				end
+        		local params = vim.lsp.util.make_position_params(win, client.offset_encoding)
+        		client:exec_cmd({ command = "texlab.findEnvironments", arguments = { params } }, { bufnr = bufnr }, function (err, envs)
+        			if err then
+        				return vim.notify(err.code .. ": " .. err.message, vim.log.levels.ERROR)
+        			end
+        			if #envs == 0 then
+        				return vim.notify("No environment found", vim.log.levels.WARN)
+        			end
+        			use(envs, params)
+        		end)
+        	end
 
-        				local env_names = {}
-        				local max_length = 1
-        				for i, env in ipairs(result) do
-        					env_names[i] = string.rep(" ", i - 1) .. env.name.text
-        					max_length = math.max(max_length, string.len(env.name.text))
-        				end
-        				vim.lsp.util.open_floating_preview(env_names, "", {
-        					height = #env_names,
-        					width = math.max(max_length + #env_names - 1, string.len("Environments")),
-        					focusable = false,
-        					focus = false,
-        					title = "Environments"
-        				})
-        			end)
+        	local function buf_find_envs()
+        		with_environments(function (envs)
+        			local env_names = {}
+        			local max_length = 1
+        			for i, env in ipairs(envs) do
+        				env_names[i] = string.rep(" ", i - 1) .. env.name.text
+        				max_length = math.max(max_length, string.len(env.name.text))
+        			end
+        			vim.lsp.util.open_floating_preview(env_names, "", {
+        				height = #env_names,
+        				width = math.max(max_length + #env_names - 1, string.len("Environments")),
+        				focusable = false,
+        				focus = false,
+        				title = "Environments"
+        			})
+        		end)
         	end
 
         	local function buf_change_env()
@@ -174,47 +176,17 @@
         	end
 
         	local function close_env()
-        		local win = vim.api.nvim_get_current_win()
-        		client:exec_cmd({
-        			command = "texlab.findEnvironments",
-        			arguments = { vim.lsp.util.make_position_params(win, client.offset_encoding) }
-        		},
-        			{ bufnr = bufnr }, function (err, result)
-        				if err then
-        					return vim.notify(err.code .. ": " .. err.message, vim.log.levels.ERROR)
-        				end
-        				if #result == 0 then
-        					return vim.notify("No environment found", vim.log.levels.WARN)
-        				end
-
-        				local text = result[#result].name.text
-        				vim.api.nvim_paste(("\\end{%s}"):format(text), false, -1)
-        			end)
+        		with_environments(function (envs)
+        			vim.api.nvim_paste(("\\end{%s}"):format(envs[#envs].name.text), false, -1)
+        		end)
         	end
 
-        	local toggle_star = function ()
-        		local win = vim.api.nvim_get_current_win()
-        		local params = vim.lsp.util.make_position_params(win, client.offset_encoding)
-        		client:exec_cmd({
-        			command = "texlab.findEnvironments",
-        			arguments = { params }
-        		},
-        			{ bufnr = bufnr }, function (err, result)
-        				if err then
-        					return vim.notify(err.code .. ": " .. err.message, vim.log.levels.ERROR)
-        				end
-        				if #result == 0 then
-        					return vim.notify("No environment found", vim.log.levels.WARN)
-        				end
-
-        				local text = result[#result].name.text
-        				local new = text:sub(-1) == "*" and text:sub(1, -2) or text .. "*"
-        				params.newName = new
-        				client:exec_cmd({
-        					command = "texlab.changeEnvironment",
-        					arguments = { params }
-        				}, { bufnr = bufnr })
-        			end)
+        	local function toggle_star()
+        		with_environments(function (envs, params)
+        			local name = envs[#envs].name.text
+        			params.newName = name:sub(-1) == "*" and name:sub(1, -2) or name .. "*"
+        			client:exec_cmd({ command = "texlab.changeEnvironment", arguments = { params } }, { bufnr = bufnr })
+        		end)
         	end
 
         	for _, cmd in ipairs({
