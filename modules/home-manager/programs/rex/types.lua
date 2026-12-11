@@ -4,7 +4,7 @@
 -- Lua API: https://www.superlogical.com/rex/docs/reference/lua
 -- Custom UI: https://www.superlogical.com/rex/docs/customize/custom-ui
 -- Resume rules: https://www.superlogical.com/rex/docs/customize/resume-rules
--- Checked against Rex 1.0.2-preview.2 (API 37).
+-- Checked against Rex 1.0.2-preview.3 (API 41).
 
 ---@class rex: rex.Server
 ---@field bind        fun(key: string, action: string | rex.KeyHandler, args?: table)                              Config only; named actions are bound at load time.
@@ -465,7 +465,7 @@
 -- or inside args, { block_id = id, args = { data = "hello" } }.
 ---@class rex.Block
 ---@overload fun(): rex.BlockHandle Raises an error when there is no current block.
----@overload fun(target: rex.BlockTarget?, creator?: string): rex.BlockHandle?, string? Resolves the ID or label once. A creator restricts calls to blocks of that kind.
+---@overload fun(target: rex.BlockTarget?, creator?: string | { session?: string, type?: string }): rex.BlockHandle?, string? Resolves the ID or label once. A creator, or type, restricts calls to blocks of that kind. session looks the target up in another session.
 ---@field call rex.BlockCall
 
 ---@alias rex.BlockTarget string | rex.BlockHandle

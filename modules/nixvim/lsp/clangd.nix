@@ -14,7 +14,7 @@
         ".clang-format"
         "compile_commands.json"
         "compile_flags.txt"
-        "configure.ac" # AutoTool
+        "configure.ac"
         ".git"
       ];
       capabilities = {
@@ -49,7 +49,7 @@
         				vim.notify("corresponding file cannot be determined")
         				return
         			end
-        			vim.cmd.edit(vim.uri_to_fname(result))
+        			vim.cmd.edit(vim.uri.to_fname(result))
         		end, bufnr)
         	end
 

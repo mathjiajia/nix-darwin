@@ -115,7 +115,7 @@
         			return client:exec_cmd({
         				title = ("clean_%s"):format(cmd),
         				command = cmd_tbl[cmd],
-        				arguments = { { uri = vim.uri_from_bufnr(bufnr) } }
+        				arguments = { { uri = vim.uri.from_buf(bufnr) } }
         			},
         				{ bufnr = bufnr }, function (err, _)
         					if err then
@@ -125,6 +125,36 @@
         					end
         				end)
         		end
+        	end
+
+        	local function buf_find_envs()
+        		local win = vim.api.nvim_get_current_win()
+        		client:exec_cmd({
+        			command = "texlab.findEnvironments",
+        			arguments = { vim.lsp.util.make_position_params(win, client.offset_encoding) }
+        		},
+        			{ bufnr = bufnr }, function (err, result)
+        				if err then
+        					return vim.notify(err.code .. ": " .. err.message, vim.log.levels.ERROR)
+        				end
+        				if #result == 0 then
+        					return vim.notify("No environment found", vim.log.levels.WARN)
+        				end
+
+        				local env_names = {}
+        				local max_length = 1
+        				for i, env in ipairs(result) do
+        					env_names[i] = string.rep(" ", i - 1) .. env.name.text
+        					max_length = math.max(max_length, string.len(env.name.text))
+        				end
+        				vim.lsp.util.open_floating_preview(env_names, "", {
+        					height = #env_names,
+        					width = math.max(max_length + #env_names - 1, string.len("Environments")),
+        					focusable = false,
+        					focus = false,
+        					title = "Environments"
+        				})
+        			end)
         	end
 
         	local function buf_change_env()
@@ -194,6 +224,7 @@
         		{ name = "TexlabDependencyGraph", fn = dependency_graph, desc = "Show the dependency graph" },
         		{ name = "TexlabCleanArtifacts", fn = command_factory("Artifacts"), desc = "Clean the artifacts" },
         		{ name = "TexlabCleanAuxiliary", fn = command_factory("Auxiliary"), desc = "Clean the auxiliary files" },
+        		{ name = "TexlabFindEnvironments", fn = buf_find_envs, desc = "Find the environments at current position" },
         		{ name = "TexlabChangeEnvironment", fn = buf_change_env, desc = "Change the environment at current position" }
         	}) do
         		vim.api.nvim_buf_create_user_command(bufnr, "Lsp" .. cmd.name, cmd.fn, { desc = cmd.desc })

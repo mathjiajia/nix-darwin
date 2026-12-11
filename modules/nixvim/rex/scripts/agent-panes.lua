@@ -1,7 +1,4 @@
 -- Neovim's config installs this script. Its <leader>a keys run it with rex do.
--- Without arguments, it lists the session's coding agents.
--- With args.to, it pastes args.text into that agent's prompt and focuses the agent.
--- {file} and {this} in the text become @-mentions of args.file and of its lines.
 
 local TERMINAL = "com.superlogical.terminal"
 local AGENT_APPS = { ["claude-code"] = true, codex = true, omp = true, opencode = true, pi = true }

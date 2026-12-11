@@ -4,8 +4,6 @@ if not block then return end
 local async = vim.async
 local agent
 
--- The menu lists the prompts in this order.
--- The Rex script turns {file} and {this} into @-mentions of the file and of the line or selection.
 local prompts = {
 	{ name = "changes", template = "Review my changes" },
 	{ name = "diagnostics", template = "Fix the diagnostics in {this}\n{diagnostics}" },
@@ -21,23 +19,16 @@ end
 local TIMEOUT_MS = 5000
 local queue = async.semaphore(1)
 
--- Runs fn in a task. Tasks run one at a time, in the order the person started them.
--- A second key press waits for the first one's agent instead of opening a second menu.
 local function run(fn)
 	async.run(function () queue:with(fn) end):raise_on_error()
 end
 
--- rex, pick_agent and send must run inside a task.
-
--- Returns the decoded reply. When rex fails, it notifies and returns nil.
 local function rex(args, stdin)
 	local opts = { stdin = stdin, text = true, timeout = TIMEOUT_MS }
-	-- vim.system raises an error when it can't start rex.
 	local started, result = async.pawait(3, vim.system, { "rex", unpack(args) }, opts)
 	-- vim.system resumes the task in a fast context, where Neovim rejects most API calls.
 	async.await(vim.schedule)
 	if not started then return notify("Could not run rex: " .. tostring(result)) end
-	-- vim.system reports a timeout as code 124.
 	if result.code == 124 then return notify(("rex did not answer within %d seconds"):format(TIMEOUT_MS / 1000)) end
 	if result.code ~= 0 then return notify(vim.trim(result.stderr)) end
 	local decoded, reply = pcall(vim.json.decode, result.stdout)
@@ -69,10 +60,8 @@ local function line_marks()
 	return "'<", "'>"
 end
 
--- default.nix installs the Rex script on Neovim's runtime path, at rex/agent-panes.lua.
 local script = vim.api.nvim_get_runtime_file("rex/agent-panes.lua", false)[1]
 
--- Returns the session's only agent, or the one the person picks. Returns nil when they pick none.
 local function pick_agent()
 	local agents = rex({ "do", script, "-b", block, "--json" })
 	if not agents then return end
@@ -84,7 +73,6 @@ local function pick_agent()
 	return choice
 end
 
--- Sends to the remembered agent. Without a remembered agent, or when it has closed, it picks one with pick_agent.
 local function send(args)
 	local just_picked = not agent
 	if not agent then
@@ -136,8 +124,6 @@ local function diagnostics_text(first, last)
 	return table.concat(vim.tbl_map(describe, diagnostics), "\n")
 end
 
--- Writes the mention for the preview, relative to Neovim's directory.
--- The Rex script writes the sent mention relative to the agent's directory.
 local function shown_mention(first, last)
 	local reference = vim.fn.expand("%:.")
 	if first then
@@ -146,7 +132,6 @@ local function shown_mention(first, last)
 	return "@" .. reference
 end
 
--- As in sidekick.nvim, send_prompt fills in each prompt before the menu opens and leaves out the prompts it can't fill.
 local function send_prompt()
 	if not buffer_file() then return notify("This buffer has no file") end
 	local first_mark, last_mark = line_marks()

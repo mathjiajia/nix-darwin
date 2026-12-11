@@ -47,17 +47,14 @@
     number = true;
     signcolumn = "yes";
 
-    # One status line for all windows.
     laststatus = 3;
     cmdheight = 0;
 
-    # The status line shows the mode.
     showmode = false;
 
     breakindent = true;
     undofile = true;
 
-    # Searches ignore case unless the pattern has a capital letter or \C.
     ignorecase = true;
     smartcase = true;
 
@@ -75,16 +72,13 @@
       nbsp = "␣";
     };
 
-    # Preview :substitute while typing, with off-screen matches in a split.
     inccommand = "split";
 
     # cursorline = true;
     # cursorlineopt = "number";
 
-    # Keep the cursor line in the middle of the window.
     scrolloff = 999;
 
-    # Open every fold.
     foldlevel = 99;
     foldlevelstart = 99;
     # foldmethod = "expr";

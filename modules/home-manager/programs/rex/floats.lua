@@ -43,7 +43,7 @@ end
 
 local function repository_root(dir)
 	local git = rex.exec.session({ "git", "rev-parse", "--show-toplevel" }, { cwd = dir })
-	return git and git.ok and git.output or nil -- Rex trims the trailing newline
+	return git and git.ok and git.output or nil
 end
 
 local FLOAT = [[
@@ -121,7 +121,7 @@ local function open_in(nvim, files, line)
 	for i, file in ipairs(files) do
 		quoted[i] = vim_string(file)
 	end
-	local drop = "drop" .. (line and (" +%d"):format(line) or "") -- like :edit, but reuses a window showing the file
+	local drop = "drop" .. (line and (" +%d"):format(line) or "")
 	local expr = ("execute(%s .. ' ' .. join(map([%s], 'fnameescape(v:val)')))"):format(
 		vim_string(drop), table.concat(quoted, ", ")
 	)

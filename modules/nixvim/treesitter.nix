@@ -49,8 +49,6 @@
             return
           end
 
-          -- FileType only needs to know whether a query exists. Tree-sitter
-          -- reads its modelines and resolves inheritance when it loads the query.
           local function has_query(query_name)
             local path = ("queries/%s/%s.scm"):format(lang, query_name)
             return vim.api.nvim_get_runtime_file(path, false)[1] ~= nil
