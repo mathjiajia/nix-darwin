@@ -21,7 +21,6 @@
         ]
         [ ".git" ]
       ];
-      workspace_required = false;
       settings.emmylua = {
         runtime.version = "LuaJIT";
         diagnostics.globals = [ "vim" ];

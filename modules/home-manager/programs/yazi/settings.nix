@@ -1,13 +1,5 @@
-{ pkgs, ... }: {
-  home.packages = with pkgs; [
-    ffmpeg # for video thumbnails
-    imagemagick # for Font, HEIC, and JPEG XL preview
-    poppler # for PDF preview
-    resvg # for SVG preview
-  ];
-
+{
   programs.yazi.settings = {
-    log.enabled = false;
     mgr.sort_by = "natural";
 
     preview = {

@@ -23,13 +23,6 @@
         	}))
         end
       '';
-      capabilities = {
-        workspace.didChangeWatchedFiles.dynamicRegistration = true;
-        textDocument.diagnostic = {
-          dynamicRegistration = true;
-          relatedDocumentSupport = true;
-        };
-      };
     };
   };
 }

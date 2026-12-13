@@ -3,7 +3,6 @@
     loaded_gzip = 1;
     loaded_matchit = 1;
     loaded_matchparen = 1;
-    loaded_netrw = 1;
     loaded_netrwPlugin = 1;
     loaded_nvim_dir_plugin = 1;
     loaded_remote_plugins = 1;
@@ -15,24 +14,7 @@
   };
 
   clipboard.register = "unnamedplus";
-
-  extraConfigLuaPre = ''
-    if vim.env.REX_BLOCK then
-      local function osc52_and_pbcopy(reg)
-        local osc52_copy = require("vim.ui.clipboard.osc52").copy(reg)
-        return function(lines)
-          osc52_copy(lines)
-          vim.system({ "pbcopy" }, { stdin = table.concat(lines, "\n") })
-        end
-      end
-
-      vim.g.clipboard = {
-        name = "osc52+pbcopy",
-        copy = { ["+"] = osc52_and_pbcopy("+"), ["*"] = osc52_and_pbcopy("*") },
-        paste = { ["+"] = { "pbpaste" }, ["*"] = { "pbpaste" } },
-      }
-    end
-  '';
+  extraConfigLuaPre = ''if vim.env.REX_BLOCK then vim.g.clipboard = "osc52" end'';
 
   opts = {
     linebreak = true;

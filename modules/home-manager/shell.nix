@@ -6,13 +6,7 @@
       enable = true;
       daemon.enable = true;
       settings = {
-        auto_sync = true;
         enter_accept = true;
-        daemon = {
-          # Home Manager manages the launchd service.
-          autostart = false;
-          sync_frequency = 300;
-        };
         ai.enabled = true;
         threads.capture = true;
       };

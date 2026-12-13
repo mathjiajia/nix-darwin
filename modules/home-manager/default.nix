@@ -59,8 +59,6 @@
   };
 
   programs = {
-    home-manager.enable = true;
-
     btop.enable = true;
     eza.enable = true;
     fastfetch.enable = true;

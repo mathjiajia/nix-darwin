@@ -8,7 +8,6 @@
 
   programs.yazi = {
     enable = true;
-    shellWrapperName = "y";
     initLua =
       # lua
       ''

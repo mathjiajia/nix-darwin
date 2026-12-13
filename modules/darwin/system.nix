@@ -76,11 +76,12 @@
       # KeyRepeat = 1;
     };
 
+    desktopservices = {
+      DSDontWriteNetworkStores = true;
+      DSDontWriteUSBStores = true;
+    };
+
     CustomUserPreferences = {
-      "com.apple.desktopservices" = {
-        DSDontWriteNetworkStores = true;
-        DSDontWriteUSBStores = true;
-      };
       "com.apple.finder" = {
         RelativeDates = false;
       };
