@@ -33,8 +33,8 @@
         "/Applications/PDF Expert.app"
         "/Applications/ChatGPT.app"
         "/Applications/Claude.app"
-        "/Applications/WeChat.app"
       ]
+      ++ lib.optional (config.programs.mas.packages ? WeChat) "/Applications/WeChat.app"
       ++ lib.optional (hostName == "macbook-pro-m6") "/Applications/WhatsApp.app"
       ++ [
         "/System/Applications/Music.app"

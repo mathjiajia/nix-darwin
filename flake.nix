@@ -26,6 +26,8 @@
       ...
     }:
     {
+      formatter.aarch64-darwin = inputs.nixpkgs.legacyPackages.aarch64-darwin.nixfmt-tree;
+
       darwinConfigurations =
         inputs.nixpkgs.lib.genAttrs [ "macbook-pro-m3" "macbook-pro-m6" "mac-mini" ]
           (

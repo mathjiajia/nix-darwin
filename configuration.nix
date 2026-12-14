@@ -1,11 +1,12 @@
 {
+  config,
   inputs,
   pkgs,
   hostName,
   ...
 }:
 let
-  user = "jia";
+  user = config.system.primaryUser;
 in
 {
   nix.settings = {
@@ -24,7 +25,7 @@ in
   };
 
   system = {
-    primaryUser = user;
+    primaryUser = "jia";
     stateVersion = 6;
     configurationRevision = inputs.self.rev or inputs.self.dirtyRev or null;
   };

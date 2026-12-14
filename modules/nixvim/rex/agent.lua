@@ -5,11 +5,11 @@ local async = vim.async
 local agent
 
 local prompts = {
-	{ name = "changes", template = "Review my changes" },
-	{ name = "diagnostics", template = "Fix the diagnostics in {this}\n{diagnostics}" },
 	{ name = "explain", template = "Explain {this}" },
+	{ name = "diagnostics", template = "Fix the diagnostics in {this}\n{diagnostics}" },
 	{ name = "fix", template = "Fix {this}" },
-	{ name = "optimize", template = "How can {this} be optimized?" }
+	{ name = "optimize", template = "How can {this} be optimized?" },
+	{ name = "review", template = "Review my changes" }
 }
 
 local function notify(msg, level)
@@ -30,7 +30,9 @@ local function rex(args, stdin)
 	-- vim.system resumes the task in a fast context, where Neovim rejects most API calls.
 	async.await(vim.schedule)
 	if not started then return notify("Could not run rex: " .. tostring(result)) end
-	if result.code == TIMED_OUT then return notify(("rex did not answer within %d seconds"):format(TIMEOUT_MS / 1000)) end
+	if result.code == TIMED_OUT then
+		return notify(("rex did not answer within %d seconds"):format(TIMEOUT_MS / 1000))
+	end
 	if result.code ~= 0 then return notify(vim.trim(result.stderr)) end
 	local decoded, reply = pcall(vim.json.decode, result.stdout)
 	if not decoded then return notify("rex gave a reply that is not JSON: " .. vim.trim(result.stdout)) end

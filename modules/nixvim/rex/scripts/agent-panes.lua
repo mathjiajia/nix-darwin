@@ -21,7 +21,8 @@ local function agent_in(block)
 				title = record.title or record.effective_app or record.app,
 				cwd = foreground.cwd,
 				label = block.label
-			}, terminal
+			},
+				terminal
 		end
 	end
 end
