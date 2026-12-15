@@ -1,8 +1,44 @@
 { pkgs, ... }: {
   plugins = {
-    blink-indent.enable = true;
+    # blink-indent.enable = true;
     fff.enable = true;
     flash.enable = true;
+
+    gitsigns = {
+      enable = true;
+      settings.on_attach.__raw = # lua
+        ''
+          function(buf)
+            local gs = require("gitsigns")
+            local function map(mode, lhs, rhs, desc)
+              vim.keymap.set(mode, lhs, rhs, { buffer = buf, silent = true, desc = desc })
+            end
+
+            local motion = { "n", "x", "o" }
+            map(motion, "]h", function() gs.nav_hunk("next") end, "Next hunk")
+            map(motion, "[h", function() gs.nav_hunk("prev") end, "Previous hunk")
+            map(motion, "]H", function() gs.nav_hunk("last") end, "Last hunk")
+            map(motion, "[H", function() gs.nav_hunk("first") end, "First hunk")
+            map({ "o", "x" }, "ih", gs.select_hunk, "Select Git hunk")
+
+            map({ "n", "x" }, "<leader>hs", ":Gitsigns stage_hunk<CR>", "Stage or unstage hunk")
+            map({ "n", "x" }, "<leader>hr", ":Gitsigns reset_hunk<CR>", "Reset hunk")
+            map("n", "<leader>hS", gs.stage_buffer, "Stage buffer")
+            map("n", "<leader>hR", gs.reset_buffer, "Reset buffer")
+            map("n", "<leader>hp", gs.preview_hunk, "Preview hunk")
+            map("n", "<leader>hi", gs.preview_hunk_inline, "Preview hunk inline")
+            map("n", "<leader>hb", function() gs.blame_line({ full = true }) end, "Blame current line")
+            map("n", "<leader>hd", gs.diffthis, "Diff against index")
+            map("n", "<leader>hD", function() gs.diffthis("~") end, "Diff against previous commit")
+            map("n", "<leader>hq", gs.setqflist, "List buffer hunks in quickfix")
+            map("n", "<leader>hQ", function() gs.setqflist("all") end, "List all hunks in quickfix")
+
+            -- TexLab uses <leader>tb for builds.
+            map("n", "<leader>hB", gs.toggle_current_line_blame, "Toggle line blame")
+            map("n", "<leader>tw", gs.toggle_word_diff, "Toggle word diff")
+          end
+        '';
+    };
 
     grug-far = {
       enable = true;
@@ -35,6 +71,17 @@
       });
       settings = {
         explorer.enabled = true;
+        indent = {
+          enabled = true;
+          indent.hl = [
+            "SnacksIndent1"
+            "SnacksIndent2"
+            "SnacksIndent3"
+            "SnacksIndent4"
+            "SnacksIndent5"
+            "SnacksIndent6"
+          ];
+        };
         input.enabled = true;
         picker.enabled = true;
         words.enabled = true;

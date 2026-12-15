@@ -1,35 +1,14 @@
 {
   plugins = {
     dap-python.enable = true;
-    dap-ui = {
+    dap-view = {
       enable = true;
-      callSetup = false;
-      luaConfig.post = ''
-        local listeners = require("dap").listeners
-        local ui
-        local function get_ui()
-          if ui then return ui end
-          local dapui = require("dapui")
-          dapui.setup()
-          ui = dapui
-          return ui
-        end
-
-        local function close_ui()
-          if ui then ui.close() end
-        end
-        listeners.before.event_initialized.dapui_config = function() get_ui() end
-        listeners.after.event_initialized.dapui_config = function() get_ui().open() end
-        listeners.before.event_terminated.dapui_config = close_ui
-        listeners.before.event_exited.dapui_config = close_ui
-
-        vim.keymap.set("n", "<leader>du", function() get_ui().toggle({ reset = true }) end,
-          { desc = "Toggle [d]ebugger [U]I" })
-        vim.keymap.set({ "n", "x" }, "<leader>de", function() get_ui().eval() end,
-          { desc = "[E]valuate expression" })
-      '';
+      settings = {
+        auto_toggle = true;
+        winbar.controls.enabled = true;
+        virtual_text.enabled = true;
+      };
     };
-    dap-virtual-text.enable = true;
     dap = {
       enable = true;
       adapters.executables.lldb-dap.command = "/Applications/Xcode.app/Contents/Developer/usr/bin/lldb-dap";
@@ -152,9 +131,18 @@
     }
     {
       mode = "n";
-      key = "<leader>dr";
-      action.__raw = "function() require('dap').repl.toggle() end";
-      options.desc = "Toggle [d]ebug [R]EPL";
+      key = "<leader>du";
+      action = "<cmd>DapViewToggle!<cr>";
+      options.desc = "Toggle [d]ebugger [U]I";
+    }
+    {
+      mode = [
+        "n"
+        "x"
+      ];
+      key = "<leader>de";
+      action.__raw = "require('dap-view').add_expr";
+      options.desc = "Watch [d]ebug [e]xpression";
     }
     {
       mode = [
@@ -162,8 +150,21 @@
         "x"
       ];
       key = "<leader>dh";
-      action.__raw = "function() require('dap.ui.widgets').hover() end";
+      action.__raw = "require('dap-view').hover";
       options.desc = "Inspect value in a [h]over window";
+    }
+    {
+      mode = "n";
+      key = "<leader>dr";
+      action.__raw = ''
+        function()
+          local view = require("dap-view")
+          local win = require("dap-view.state").winnr
+          if not win or not vim.api.nvim_win_is_valid(win) then view.open() end
+          view.jump_to_view("repl")
+        end
+      '';
+      options.desc = "Focus [d]ebug [R]EPL";
     }
   ];
 }

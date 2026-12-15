@@ -67,13 +67,9 @@
     };
 
     NSGlobalDomain = {
-      # AppleICUForce24HourTime = false;
-      # AppleInterfaceStyleSwitchesAutomatically = true;
       AppleMeasurementUnits = "Centimeters";
       AppleMetricUnits = 1;
       AppleTemperatureUnit = "Celsius";
-      # InitialKeyRepeat = 10;
-      # KeyRepeat = 1;
     };
 
     desktopservices = {
@@ -82,9 +78,7 @@
     };
 
     CustomUserPreferences = {
-      "com.apple.finder" = {
-        RelativeDates = false;
-      };
+      "com.apple.finder".RelativeDates = false;
       "com.apple.TimeMachine".DoNotOfferNewDisksForBackup = true;
     };
 

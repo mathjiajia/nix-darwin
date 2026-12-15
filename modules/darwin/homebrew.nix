@@ -16,7 +16,6 @@ let
     # Development
     "corretto@11" # for MATLAB
     "markedit"
-    # "neovide-app" # depends on nvim
     "orbstack"
     "orchard"
     "rex-app"
@@ -59,35 +58,20 @@ let
   ];
 
   macbooks = [
-    # Media and design
+    "discord"
+    "hazeover"
     "iina"
     "inkscape"
-
-    # System and hardware
     "sf-symbols"
-
-    # Productivity
-    "hazeover"
-
-    # Communication
-    "discord"
-    # "qq"
     "zoom"
   ];
 
   macbookProM3 = [
-    # AI
-    "llama-app"
-
-    # Development
-    "google-chrome"
-
-    # System and hardware
     "8bitdo-firmware-updater"
     "display-pilot"
+    "google-chrome"
     "hhkb"
-
-    # Games
+    "llama-app"
     "openra"
   ];
 in
