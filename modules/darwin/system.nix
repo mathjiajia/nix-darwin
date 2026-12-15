@@ -47,10 +47,8 @@
 
     finder = {
       AppleShowAllExtensions = true;
-      # AppleShowAllFiles = true;
       ShowPathbar = true;
       ShowStatusBar = true;
-      # _FXShowPosixPathInTitle = false;
       FXDefaultSearchScope = "SCcf";
       FXEnableExtensionChangeWarning = false;
       FXPreferredViewStyle = "Nlsv";

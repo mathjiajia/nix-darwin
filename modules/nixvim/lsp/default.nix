@@ -81,8 +81,9 @@
       #lua
       ''
         if client:supports_method("textDocument/foldingRange", bufnr) then
-        	local win = vim.api.nvim_get_current_win()
-        	vim.wo[win][0].foldexpr = vim.lsp.foldexpr
+          local win = vim.api.nvim_get_current_win()
+          vim.wo[win][0].foldmethod = "expr"
+          vim.wo[win][0].foldexpr = vim.lsp.foldexpr
         end
       '';
   };

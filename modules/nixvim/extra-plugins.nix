@@ -2,22 +2,22 @@
 let
   # math-conceal-nvim = pkgs.vimUtils.buildVimPlugin {
   #   name = "math-conceal";
-  #   version = "2026-10-10";
+  #   version = "2026-11-20";
   #   src = pkgs.fetchFromGitHub {
   #     owner = "pxwg";
   #     repo = "math-conceal.nvim";
-  #     rev = "c456e87c608fa019f8a6e58c35e88161f450ba85";
-  #     hash = "sha256-A3UBttqCX2CIb9nqI+jtAmcXIQDUwzUiKf7EgntOAe4=";
+  #     rev = "de0ff1b75fcb53b9e078e8e78e600a20cb367654";
+  #     hash = "sha256-UxsUpeVyYjOfAtmEkpl1xYrDE+Gk3Z1xeGYJfi1z2XI=";
   #   };
   # };
   # md-render-nvim = pkgs.vimUtils.buildVimPlugin {
   #   pname = "md-render";
-  #   version = "2026-10-26";
+  #   version = "2026-11-26";
   #   src = pkgs.fetchFromGitHub {
   #     owner = "delphinus";
   #     repo = "md-render.nvim";
-  #     rev = "v3.11.2";
-  #     hash = "sha256-CdGya90aCG3B/EDwskeCCkhTKcx6nJSX/Qae3f/tACM=";
+  #     rev = "v3.15.0";
+  #     hash = "sha256-gnvMBMqd9EHRXa+2e5Vt5C98zwQE2jNMXTgrgE+TJbI=";
   #   };
   # };
   # scry-nvim = pkgs.vimUtils.buildVimPlugin {

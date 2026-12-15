@@ -6,38 +6,62 @@
 
     gitsigns = {
       enable = true;
-      settings.on_attach.__raw = # lua
-        ''
-          function(buf)
-            local gs = require("gitsigns")
-            local function map(mode, lhs, rhs, desc)
-              vim.keymap.set(mode, lhs, rhs, { buffer = buf, silent = true, desc = desc })
-            end
+      settings.on_attach.__raw = ''
+        function(bufnr)
+          local gitsigns = require("gitsigns")
 
-            local motion = { "n", "x", "o" }
-            map(motion, "]h", function() gs.nav_hunk("next") end, "Next hunk")
-            map(motion, "[h", function() gs.nav_hunk("prev") end, "Previous hunk")
-            map(motion, "]H", function() gs.nav_hunk("last") end, "Last hunk")
-            map(motion, "[H", function() gs.nav_hunk("first") end, "First hunk")
-            map({ "o", "x" }, "ih", gs.select_hunk, "Select Git hunk")
-
-            map({ "n", "x" }, "<leader>hs", ":Gitsigns stage_hunk<CR>", "Stage or unstage hunk")
-            map({ "n", "x" }, "<leader>hr", ":Gitsigns reset_hunk<CR>", "Reset hunk")
-            map("n", "<leader>hS", gs.stage_buffer, "Stage buffer")
-            map("n", "<leader>hR", gs.reset_buffer, "Reset buffer")
-            map("n", "<leader>hp", gs.preview_hunk, "Preview hunk")
-            map("n", "<leader>hi", gs.preview_hunk_inline, "Preview hunk inline")
-            map("n", "<leader>hb", function() gs.blame_line({ full = true }) end, "Blame current line")
-            map("n", "<leader>hd", gs.diffthis, "Diff against index")
-            map("n", "<leader>hD", function() gs.diffthis("~") end, "Diff against previous commit")
-            map("n", "<leader>hq", gs.setqflist, "List buffer hunks in quickfix")
-            map("n", "<leader>hQ", function() gs.setqflist("all") end, "List all hunks in quickfix")
-
-            -- TexLab uses <leader>tb for builds.
-            map("n", "<leader>hB", gs.toggle_current_line_blame, "Toggle line blame")
-            map("n", "<leader>tw", gs.toggle_word_diff, "Toggle word diff")
+          local function map(mode, l, r, opts)
+            opts = opts or {}
+            opts.buffer = bufnr
+            vim.keymap.set(mode, l, r, opts)
           end
-        '';
+
+          -- Navigation
+          map("n", "]c", function()
+            if vim.wo.diff then
+              vim.cmd.normal({ "]c", bang = true })
+            else
+              gitsigns.nav_hunk("next")
+            end
+          end)
+
+          map("n", "[c", function()
+            if vim.wo.diff then
+              vim.cmd.normal({ "[c", bang = true })
+            else
+              gitsigns.nav_hunk("prev")
+            end
+          end)
+
+          -- Actions
+          map("n", "<leader>hs", gitsigns.stage_hunk)
+          map("n", "<leader>hr", gitsigns.reset_hunk)
+
+          map("v", "<leader>hs", function() gitsigns.stage_hunk({ vim.fn.line("."), vim.fn.line("v") }) end)
+          map("v", "<leader>hr", function() gitsigns.reset_hunk({ vim.fn.line("."), vim.fn.line("v") }) end)
+
+          map("n", "<leader>hS", gitsigns.stage_buffer)
+          map("n", "<leader>hR", gitsigns.reset_buffer)
+          map("n", "<leader>hp", gitsigns.preview_hunk)
+          map("n", "<leader>hi", gitsigns.preview_hunk_inline)
+
+          map("n", "<leader>hb", function() gitsigns.blame_line({ full = true }) end)
+
+          map("n", "<leader>hd", gitsigns.diffthis)
+
+          map("n", "<leader>hD", function() gitsigns.diffthis("~") end)
+
+          map("n", "<leader>hQ", function() gitsigns.setqflist("all") end)
+          map("n", "<leader>hq", gitsigns.setqflist)
+
+          -- Toggles
+          -- map("n", "<leader>tb", gitsigns.toggle_current_line_blame)
+          map("n", "<leader>tw", gitsigns.toggle_word_diff)
+
+          -- Text object
+          map({ "o", "x" }, "ih", gitsigns.select_hunk)
+        end
+      '';
     };
 
     grug-far = {
@@ -114,19 +138,19 @@
     {
       mode = "n";
       key = "<leader>ff";
-      action.__raw = "function() require('fff').find_files() end";
+      action.__raw = ''function() require("fff").find_files() end'';
       options.desc = "[F]ind [f]iles";
     }
     {
       mode = "n";
       key = "<leader>fg";
-      action.__raw = "function() require('fff').live_grep() end";
+      action.__raw = ''function() require("fff").live_grep() end'';
       options.desc = "[F]ind text with live [g]rep";
     }
     {
       mode = "n";
       key = "<leader>fz";
-      action.__raw = "function() require('fff').live_grep({ grep = { modes = { 'fuzzy', 'plain' } } }) end";
+      action.__raw = ''function() require("fff").live_grep({ grep = { modes = { "fuzzy", "plain" } } }) end'';
       options.desc = "[F]ind text with fu[z]zy grep";
     }
     {
@@ -135,7 +159,7 @@
         "x"
       ];
       key = "<leader>fw";
-      action.__raw = "function() require('fff').live_grep_under_cursor() end";
+      action.__raw = ''function() require("fff").live_grep_under_cursor() end'';
       options.desc = "[F]ind current [w]ord or selection";
     }
 

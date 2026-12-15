@@ -4,7 +4,7 @@
 -- Lua API: https://www.superlogical.com/rex/docs/reference/lua
 -- Custom UI: https://www.superlogical.com/rex/docs/customize/custom-ui
 -- Resume rules: https://www.superlogical.com/rex/docs/customize/resume-rules
--- Checked against Rex 1.0.2-preview.3 (API 41).
+-- Checked against Rex 1.0.2-snapshot.3281 (API 46).
 
 ---@class rex: rex.Server
 ---@field bind        fun(key: string, action: string | rex.KeyHandler, args?: table)                              Config only; named actions are bound at load time.
@@ -18,6 +18,7 @@
 ---@field ui          rex.Ui                                                                                       Prompts in the command palette; needs API revision 17.
 ---@field layout      rex.LayoutBuilder
 ---@field host        fun(host: rex.Host)                                                                          Config at load time.
+---@field plugin      fun(plugin: rex.Plugin)                                                                      Config at load time.
 ---@field set         fun(key: string, value: rex.SettingValue)                                                    Config at load time; an unknown key is a warning. Checked but ignored in scripts.
 ---@field match       rex.Match                                                                                    Argument matchers for resume rules.
 ---@field servers     fun(): string[]
@@ -39,7 +40,58 @@
 ---@class rex.Server
 ---@field session rex.Session
 ---@field block   rex.Block
----@field call    fun(method: string, args?: table): table?, string? Calls a server method by its full name. Supply any IDs it requires.
+---@field call    rex.ServerCall Calls a server method by its full name. Supply any IDs it requires.
+
+---@class rex.ServerCall
+---@overload fun(method: "server.status", args?: table): rex.ServerStatus?, string?
+---@overload fun(method: "server.plugin_restart", args: { name: string }): table?, string?
+---@overload fun(method: "block_creator.list", args?: table): { generation?: integer, creators: rex.BlockCreator[] }?, string?
+---@overload fun(method: string, args?: table): table?, string?
+
+---@class rex.ServerStatus
+---@field pid                 integer
+---@field instance_id         string
+---@field host_id?            string
+---@field started_at          string
+---@field exit_empty          boolean
+---@field session_count       integer
+---@field tailscale?          table
+---@field pairing?            table
+---@field api_revision?       integer
+---@field api_min_revision?   integer
+---@field config              table
+---@field listeners?          table[]
+---@field device_policy?      table
+---@field plugins?            rex.PluginStatus[]
+---@field plugins_generation? integer
+
+---@class rex.PluginStatus
+---@field name            string
+---@field availability?   rex.Availability
+---@field pid?            integer
+---@field version?        string
+---@field restarts?       integer
+---@field last_error?     { message: string, plugin_message?: string, at?: string }
+---@field creators?       string[]
+---@field update_pending? boolean
+
+---@class rex.BlockCreator
+---@field name          string
+---@field title         string
+---@field description   string
+---@field host_id?      string
+---@field flavors?      { name: string, flavor: string, title: string, description: string, options_schema?: any }[]
+---@field api           table
+---@field features?     string[]
+---@field plugin?       string
+---@field availability? rex.Availability
+
+-- Omitted when available. Calls wait while starting and fail when unavailable.
+---@class rex.Availability
+---@field state     "starting" | "unavailable"
+---@field reason    string
+---@field message?  string
+---@field retry_at? string RFC 3339 timestamp.
 
 -- Client methods use ctx.client_id unless client_id is supplied explicitly.
 ---@class rex.Client
@@ -212,6 +264,12 @@
 ---@field keywords?    string
 ---@field args?        table<string, rex.ArgType> | table                   Argument shorthand or a JSON Schema.
 ---@field repeats?     boolean
+
+---@class rex.Plugin
+---@field name      string
+---@field command   string[] First element must be an absolute executable path, followed by any arguments.
+---@field env?      table<string, string>
+---@field settings? table
 
 ---@class rex.HostConfig
 ---@field label string
@@ -403,6 +461,8 @@
 --- | "client_changed"
 --- | "keymap_changed"
 --- | "hosts_changed"
+--- | "plugins_changed"
+--- | "block_creators_changed"
 --- | "tailscale_status_changed"
 
 ---@class rex.Event: { [string]: any }
@@ -638,6 +698,7 @@
 ---@field window_id?    string
 ---@field layer_id?     string
 ---@field owner?        string
+---@field availability? rex.Availability
 
 ---@class rex.SessionView
 ---@field revision          integer
@@ -682,6 +743,7 @@
 ---@field flavor?       string
 ---@field host_id?      string
 ---@field owner?        string
+---@field availability? rex.Availability
 
 ---@class rex.ProcessInfo
 ---@field pid           integer
@@ -853,7 +915,7 @@
 
 ---@class rex.session.BootstrapResult
 ---@field client_id          string
----@field server_status      table
+---@field server_status      rex.ServerStatus
 ---@field attach_all         rex.session.ListResult
 ---@field selected_session?  rex.session.AttachedSession
 ---@field attached_sessions? rex.session.AttachedSession[]
@@ -941,6 +1003,7 @@
 ---@field revision   integer
 
 ---@class rex.session.NewBlockArgs: rex.session.CreationArgs
+---@field host?    string Host ID from hosts.list. Defaults to this server.
 ---@field flavor   string
 ---@field options? any
 ---@field label?   string

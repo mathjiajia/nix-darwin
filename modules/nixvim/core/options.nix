@@ -32,8 +32,6 @@
     laststatus = 3;
     cmdheight = 0;
 
-    showmode = false;
-
     breakindent = true;
     undofile = true;
 
@@ -41,8 +39,6 @@
     smartcase = true;
 
     updatetime = 250;
-    # timeout = false;
-    # timeoutlen = 300;
 
     splitbelow = true;
     splitright = true;
@@ -56,15 +52,13 @@
 
     inccommand = "split";
 
-    # cursorline = true;
-    # cursorlineopt = "number";
+    cursorline = true;
+    cursorlineopt = "number";
 
     scrolloff = 999;
 
     foldlevel = 99;
     foldlevelstart = 99;
-    # foldmethod = "expr";
-    # foldexpr.__raw = "vim.treesitter.foldexpr";
     fillchars = {
       eob = " ";
       fold = " ";

@@ -1,5 +1,10 @@
 { lib, pkgs, ... }:
 let
+  globalGitignore = builtins.fetchurl {
+    name = "global.gitignore";
+    url = "https://www.toptal.com/developers/gitignore/api/lua,latex,macos,swift,python,visualstudiocode";
+    sha256 = "sha256-1Qp/mvsuPFRjVzdlfYG27CsozLGkWipJk3gbmdGBZjw=";
+  };
   commitMessage = pkgs.writeShellScript "lazygit-commit-message" (
     builtins.readFile ./lazygit-commit-message.sh
   );
@@ -25,7 +30,7 @@ in
       merge.conflictstyle = "zdiff3";
       push.autoSetupRemote = true;
     };
-    ignores = lib.splitString "\n" (builtins.readFile ./global.gitignore);
+    ignores = lib.splitString "\n" (builtins.readFile globalGitignore);
   };
 
   programs.lazygit = {

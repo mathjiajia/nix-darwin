@@ -1,13 +1,11 @@
 set autochdir
 
 lua << EOF
-local function save() vim.cmd.write() end
-local function copy() vim.cmd([[normal! "+y]]) end
-local function paste() vim.api.nvim_paste(vim.fn.getreg("+"), true, -1) end
+local map = vim.keymap.set
 
-vim.keymap.set({ "n", "i", "v" }, "<D-s>", save, { desc = "Save" })
-vim.keymap.set("v", "<D-c>", copy, { silent = true, desc = "Copy" })
-vim.keymap.set({ "n", "i", "v", "c", "t" }, "<D-v>", paste, { silent = true, desc = "Paste" })
+map({ "n", "i", "v" }, "<D-s>", "<Cmd>write<CR>", { desc = "Save" })
+map("v", "<D-c>", [["+y]], { silent = true, desc = "Copy" })
+map({ "n", "i", "v", "c", "t" }, "<D-v>", function() vim.api.nvim_paste(vim.fn.getreg("+"), true, -1) end, { silent = true, desc = "Paste" })
 
 vim.g.neovide_window_blurred = true
 vim.g.neovide_opacity = 0.8
