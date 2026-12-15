@@ -12,6 +12,8 @@
     ./texlab.nix
   ];
 
+  plugins.lspconfig.enable = true;
+
   diagnostic.settings = {
     severity_sort = true;
     signs = {
@@ -56,17 +58,6 @@
       }
       {
         mode = "n";
-        key = "<leader>ci";
-        action.__raw = ''
-          function()
-            local filter = { bufnr = 0 }
-            vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled(filter), filter)
-          end
-        '';
-        options.desc = "Toggle [i]nlay hints";
-      }
-      {
-        mode = "n";
         key = "<leader>cl";
         action.__raw = ''
           function()
@@ -80,6 +71,7 @@
     onAttach =
       #lua
       ''
+        Snacks.toggle.inlay_hints({ notify = false }):map("<leader>ci", { buffer = bufnr })
         if client:supports_method("textDocument/foldingRange", bufnr) then
           local win = vim.api.nvim_get_current_win()
           vim.wo[win][0].foldmethod = "expr"
