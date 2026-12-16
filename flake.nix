@@ -12,8 +12,9 @@
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
     # Neovim (nixvim)
     nixvim.url = "github:nix-community/nixvim";
-    # Keep nightly's own package set so its upstream binary cache stays usable.
+    nixvim.inputs.nixpkgs.follows = "nixpkgs";
     neovim-nightly-overlay.url = "github:nix-community/neovim-nightly-overlay";
+    neovim-nightly-overlay.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs =

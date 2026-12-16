@@ -85,8 +85,7 @@
     nixvim = {
       enable = true;
       _module.args = { inherit hostName; };
-      # Match plugin dependencies to the cached nightly Neovim package.
-      nixpkgs.source = inputs.neovim-nightly-overlay.inputs.nixpkgs;
+      nixpkgs.useGlobalPackages = true;
       package = inputs.neovim-nightly-overlay.packages.aarch64-darwin.default;
       defaultEditor = true;
       imports = [ ../nixvim ];
