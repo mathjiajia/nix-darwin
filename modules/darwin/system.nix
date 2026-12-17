@@ -25,7 +25,8 @@
         "/Applications/ChatGPT.app"
         "/Applications/Visual Studio Code.app"
         "/Applications/Rex.app"
-        "/Applications/sioyek.app"
+        # "/Applications/sioyek.app"
+        "/Applications/Skim.app"
         "/Applications/Zotero.app"
         "/Applications/PDF Expert.app"
       ]

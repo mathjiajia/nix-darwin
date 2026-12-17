@@ -1,4 +1,5 @@
-{ hmConfig, ... }: {
+# { hmConfig, ... }:
+{
   lsp.servers.texlab = {
     enable = true;
     package = null;
@@ -14,25 +15,25 @@
         forwardSearchAfter = false;
       };
       forwardSearch = {
-        executable = "/Applications/sioyek.app/Contents/MacOS/sioyek";
+        executable = "/Applications/Skim.app/Contents/SharedSupport/displayline";
         args = [
-          "--reuse-window"
-          "--execute-command"
-          "turn_on_synctex"
-          "--inverse-search"
-          "${hmConfig.home.profileDirectory}/bin/texlab inverse-search --input \"%%1\" --line1 %%2"
-          "--forward-search-file"
-          "%f"
-          "--forward-search-line"
+          "-r"
           "%l"
           "%p"
+          "%f"
         ];
-        # executable = "/Applications/Skim.app/Contents/SharedSupport/displayline";
+        # executable = "/Applications/sioyek.app/Contents/MacOS/sioyek";
         # args = [
-        #   "-r"
+        #   "--reuse-window"
+        #   "--execute-command"
+        #   "turn_on_synctex"
+        #   "--inverse-search"
+        #   "${hmConfig.home.profileDirectory}/bin/texlab inverse-search --input \"%%1\" --line1 %%2"
+        #   "--forward-search-file"
+        #   "%f"
+        #   "--forward-search-line"
         #   "%l"
         #   "%p"
-        #   "%f"
         # ];
       };
       chktex = {

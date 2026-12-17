@@ -1,7 +1,7 @@
 -- Neovim's config installs this script. Its <leader>a keys run it with rex do.
 
 local TERMINAL = "com.superlogical.terminal"
-local AGENT_APPS = { ["claude-code"] = true, codex = true, omp = true, opencode = true, pi = true }
+local AGENT_APPS = { ["claude-code"] = true, codex = true }
 
 ---@param block rex.BlockInfo?
 local function agent_in(block)
@@ -33,7 +33,7 @@ local function session_agents()
 		local agent = agent_in(block)
 		if agent then table.insert(agents, agent) end
 	end
-	if #agents == 0 then error("there is no agent in this session", 0) end
+	if #agents == 0 then error("no Codex or Claude Code pane in this session", 0) end
 	return agents
 end
 
