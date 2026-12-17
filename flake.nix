@@ -1,5 +1,5 @@
 {
-  description = "Personal Darwin system flake";
+  description = "nix-darwin, Home Manager and nixvim configuration";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nix-darwin.url = "github:nix-darwin/nix-darwin";

@@ -20,18 +20,14 @@
         "/System/Applications/Reminders.app"
         "/System/Applications/Notes.app"
         "/Applications/Drafts.app"
-      ]
-      ++ lib.optionals config.profiles.macbook.enable [
         "/Applications/Due.app"
         "/Applications/Things3.app"
-      ]
-      ++ [
+        "/Applications/ChatGPT.app"
         "/Applications/Visual Studio Code.app"
         "/Applications/Rex.app"
         "/Applications/sioyek.app"
         "/Applications/Zotero.app"
         "/Applications/PDF Expert.app"
-        "/Applications/ChatGPT.app"
       ]
       ++ lib.optional (config.programs.mas.packages ? WeChat) "/Applications/WeChat.app"
       ++ lib.optional (hostName == "macbook-pro-m6") "/Applications/WhatsApp.app"
@@ -40,8 +36,8 @@
         "/Applications/LaunchBar.app"
         "/System/Applications/App Store.app"
         "/System/Applications/System Settings.app"
-      ]
-      ++ lib.optional config.profiles.macbook.enable "/System/Applications/iPhone Mirroring.app";
+        "/System/Applications/iPhone Mirroring.app"
+      ];
     };
 
     finder = {

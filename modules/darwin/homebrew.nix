@@ -18,7 +18,7 @@ let
     "markedit"
     "orbstack"
     "orchard"
-    "rex-app"
+    # "rex-app"
     "terminal-browser"
     "visual-studio-code"
 

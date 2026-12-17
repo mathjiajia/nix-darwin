@@ -4,7 +4,7 @@
 -- Lua API: https://www.superlogical.com/rex/docs/reference/lua
 -- Custom UI: https://www.superlogical.com/rex/docs/customize/custom-ui
 -- Resume rules: https://www.superlogical.com/rex/docs/customize/resume-rules
--- Checked against Rex 1.0.2-snapshot.3281 (API 46).
+-- Checked against Rex 1.0.2-snapshot.3383 (API 48).
 
 ---@class rex: rex.Server
 ---@field bind        fun(key: string, action: string | rex.KeyHandler, args?: table)                              Config only; named actions are bound at load time.
@@ -80,11 +80,14 @@
 ---@field title         string
 ---@field description   string
 ---@field host_id?      string
----@field flavors?      { name: string, flavor: string, title: string, description: string, options_schema?: any }[]
+---@field flavors?      { name: string, flavor: string, title: string, description: string, options_schema?: any, ui?: rex.BlockUi[] }[]
 ---@field api           table
 ---@field features?     string[]
 ---@field plugin?       string
 ---@field availability? rex.Availability
+
+-- Listed in order of preference; skip kinds you don't know.
+---@alias rex.BlockUi "terminal" | string
 
 -- Omitted when available. Calls wait while starting and fail when unavailable.
 ---@class rex.Availability
@@ -694,11 +697,13 @@
 ---@field creator_name? string
 ---@field flavor?       string
 ---@field host_id?      string
+---@field host?         string ID of the hosts.list record the block was created with; absent on this server.
 ---@field placement     string
 ---@field window_id?    string
 ---@field layer_id?     string
 ---@field owner?        string
 ---@field availability? rex.Availability
+---@field ui?           rex.BlockUi[]
 
 ---@class rex.SessionView
 ---@field revision          integer
@@ -742,8 +747,10 @@
 ---@field creator_name? string
 ---@field flavor?       string
 ---@field host_id?      string
+---@field host?         string ID of the hosts.list record the block was created with; absent on this server.
 ---@field owner?        string
 ---@field availability? rex.Availability
+---@field ui?           rex.BlockUi[]
 
 ---@class rex.ProcessInfo
 ---@field pid           integer

@@ -14,13 +14,13 @@
         ext_opts = {
           "__rawKey__require('luasnip.util.types').choiceNode".active.virt_text = [
             [
-              "󱥸"
+              "􂨬"
               "Special"
             ]
           ];
           "__rawKey__require('luasnip.util.types').insertNode".active.virt_text = [
             [
-              ""
+              "􁂎"
               "Boolean"
             ]
           ];
