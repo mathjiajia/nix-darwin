@@ -36,6 +36,10 @@ in
     "rex/projects.lua".source = "${rexProjects}/projects.lua";
     "rex/floats.lua".source = ./floats.lua;
     "rex/.emmyrc.json".source = ./.emmyrc.json;
+    "fish/completions/rex.fish".text = # fish
+      ''
+        rex completion fish | source
+      '';
   };
 
   programs.lazygit.settings.os = {
