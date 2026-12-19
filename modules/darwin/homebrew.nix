@@ -73,6 +73,7 @@ let
     "hhkb"
     "llama-app"
     "openra"
+    "vmpal"
   ];
 in
 {

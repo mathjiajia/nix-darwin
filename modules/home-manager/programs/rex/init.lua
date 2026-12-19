@@ -7,6 +7,7 @@ require("floats")
 rex.bind("ctrl+cmd+g", "toggle_lazygit")
 rex.bind("ctrl+cmd+y", "toggle_yazi")
 rex.bind("ctrl+cmd+b", "toggle_btop")
+rex.bind("ctrl+cmd+e", "toggle_files")
 
 require("projects")
 

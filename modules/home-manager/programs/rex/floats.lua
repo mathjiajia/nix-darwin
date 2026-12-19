@@ -101,6 +101,35 @@ for _, title in ipairs({ "Lazygit", "Yazi", "Btop" }) do
 	}
 end
 
+local BROWSER = "com.superlogical.fs.browser"
+
+rex.action {
+	name = "toggle_files",
+	title = "Toggle Files",
+	category = "Floats",
+	run = function (ctx)
+		local window, layer = location(ctx.block_id)
+		if not window then error("this pane is not in a tab", 0) end
+		local current = layer and float_block(layer)
+		if layer and current and current.flavor == BROWSER then return hide(layer) end
+
+		for _, float in ipairs(window.layers or {}) do
+			local block = float_block(float)
+			if block and block.flavor == BROWSER then return show(float) end
+		end
+		assert(rex.session.new_layer {
+				window_id = window.window_id,
+				bounds = { 0.05, 0.05, 0.9, 0.9 },
+				focus = true,
+				layout = rex.layout.block {
+					flavor = BROWSER,
+					label = "files",
+					options = { working_dir = pane_cwd(ctx.block_id) }
+				}
+			})
+	end
+}
+
 local NVIM_REMOTE_EXPR = [[
 	tui=$1 nvim=$2 expr=$3
 	server=$(pgrep -P "$tui" -x nvim | head -n 1)
