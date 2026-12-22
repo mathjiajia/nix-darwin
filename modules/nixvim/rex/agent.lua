@@ -67,10 +67,12 @@ local function pick_agent()
 	local agents = rex({ "do", "list_agents", "-b", block, "--json" })
 	if not agents then return end
 	if #agents == 1 then return agents[1] end
-	local choice = async.await(3, vim.ui.select, agents, {
+	local opts = {
 		prompt = "Agent",
 		format_item = function (item) return item.title .. "  " .. (item.cwd or item.label) end
-	})
+	}
+	-- Return nothing here: await would wait for the returned Snacks picker to close, which never reports back.
+	local choice = async.await(function (done) vim.ui.select(agents, opts, done) end)
 	return choice
 end
 
