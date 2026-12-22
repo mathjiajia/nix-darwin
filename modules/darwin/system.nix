@@ -1,6 +1,5 @@
 {
   config,
-  hostName,
   lib,
   ...
 }:
@@ -31,8 +30,10 @@
         "/Applications/Zotero.app"
         "/Applications/PDF Expert.app"
       ]
-      ++ lib.optional (config.programs.mas.packages ? WeChat) "/Applications/WeChat.app"
-      ++ lib.optional (hostName == "macbook-pro-m6") "/Applications/WhatsApp.app"
+      ++ lib.optionals config.profiles.macbook.enable [
+        "/Applications/WeChat.app"
+        "/Applications/WhatsApp.app"
+      ]
       ++ [
         "/System/Applications/Music.app"
         "/Applications/LaunchBar.app"

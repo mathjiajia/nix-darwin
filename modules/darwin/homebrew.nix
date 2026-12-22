@@ -12,6 +12,7 @@ let
     "claude"
     "claude-code@latest"
     "magpie"
+    "raycast-agents"
 
     # Development
     "corretto@11" # for MATLAB
@@ -51,6 +52,7 @@ let
     "tailscale-app"
 
     # Research
+    "darkline"
     "pdf-expert"
     "sage"
     "skim"

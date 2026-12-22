@@ -94,7 +94,6 @@
           '';
       });
       settings = {
-        explorer.enabled = true;
         indent = {
           enabled = true;
           indent.hl = [
@@ -212,12 +211,6 @@
       key = "<leader><space>";
       action.__raw = "function() Snacks.picker.smart() end";
       options.desc = "Open a file or buffer";
-    }
-    {
-      mode = "n";
-      key = "<leader>e";
-      action.__raw = "function() Snacks.explorer() end";
-      options.desc = "Open file [e]xplorer";
     }
     # Find
     {

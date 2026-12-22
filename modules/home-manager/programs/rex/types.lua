@@ -4,7 +4,7 @@
 -- Lua API: https://www.superlogical.com/rex/docs/reference/lua
 -- Custom UI: https://www.superlogical.com/rex/docs/customize/custom-ui
 -- Resume rules: https://www.superlogical.com/rex/docs/customize/resume-rules
--- Checked against Rex 1.1.0-preview.1 (API 57).
+-- Checked against Rex 1.1.0-preview.2 (API 64).
 
 ---@class rex: rex.Server
 ---@field bind        fun(key: string, action: string | rex.KeyHandler, args?: table)                              Config only; named actions are bound at load time.
@@ -24,13 +24,18 @@
 ---@field servers     fun(): string[]
 ---@field server      fun(label: string): rex.Server                                                               Remote calls need explicit session and block IDs. An unknown label raises an error.
 ---@field exec        rex.Exec
+---@field fs          rex.Fs
+---@field lock        fun(name: string): rex.Lock?, string?                                                        Returns nil, "busy" when the lock is held.
+---@field text        rex.Text
+---@field time        rex.Time
+---@field time_left   fun(): number                                                                                Seconds remaining, or math.huge without a deadline.
 ---@field json        rex.Json
 ---@field log         fun(level_or_message: rex.LogLevel | string, message?: string)                               With one argument, the level is info.
----@field on          rex.On                                                                                       Script only, at load time; not from inside a handler.
+---@field on          rex.On                                                                                       Register handlers at load time in a config or script.
 ---@field wait        rex.Wait                                                                                     Script only; timeout is in seconds.
----@field sleep       fun(seconds: number)                                                                         Script only.
+---@field sleep       fun(seconds: number)                                                                         Pauses the calling action or script.
 ---@field stop        fun(code?: integer)                                                                          Script only; exits immediately, defaulting to status 0.
----@field after       fun(seconds: number, callback: fun(ctx: rex.Context)): rex.Timer                             Script only; runs once.
+---@field after       fun(seconds: number, callback: fun(ctx: rex.Context)): rex.Timer                             Runs once. In init.lua, a zero delay schedules work after startup or reload.
 ---@field every       fun(seconds: number, callback: fun(ctx: rex.Context)): rex.Timer                             Script only; repeats until cancelled.
 ---@field args        table<string, any>                                                                           Script only; absent in init.lua.
 ---@field session_id? string                                                                                       Script only.
@@ -43,10 +48,35 @@
 ---@field call    rex.ServerCall Calls a server method by its full name. Supply any IDs it requires.
 
 ---@class rex.ServerCall
+---@overload fun(method: "server.version", args?: table): rex.ServerVersion?, string?
+---@overload fun(method: "focus_history.reverse", args?: rex.FocusHistoryArgs): rex.FocusHistoryResult?, string?
 ---@overload fun(method: "server.status", args?: table): rex.ServerStatus?, string?
 ---@overload fun(method: "server.plugin_restart", args: { name: string }): table?, string?
 ---@overload fun(method: "block_creator.list", args?: table): { generation?: integer, creators: rex.BlockCreator[] }?, string?
 ---@overload fun(method: string, args?: table): table?, string?
+
+---@class rex.ServerVersion
+---@field rex_version       string
+---@field platform          string
+---@field commit?           string
+---@field built_at?         string
+---@field dirty             boolean
+---@field api_revision?     integer
+---@field api_min_revision? integer
+
+---@class rex.FocusHistoryArgs
+---@field session_id?     string
+---@field not_session_id? string
+---@field window_id?      string
+---@field not_window_id?  string
+---@field cursor?         integer Continue from the previous result.
+
+---@class rex.FocusHistoryResult
+---@field reversed    boolean When false, all other fields are absent.
+---@field cursor?     integer
+---@field session_id? string
+---@field window_id?  string
+---@field block_id?   string
 
 ---@class rex.ServerStatus
 ---@field pid                 integer
@@ -78,11 +108,11 @@
 
 -- auth_url is sent only to callers on the server's own socket.
 ---@class rex.NetworkPluginStatus
----@field network    string   The network's name and the scheme of its addresses, such as foo for foo://studio.
----@field addresses? string[] As the user typed them.
+---@field network    string                                                                            The network's name and the scheme of its addresses, such as foo for foo://studio.
+---@field addresses? string[]                                                                          As the user typed them.
 ---@field state      "starting" | "needs_login" | "needs_approval" | "running" | "failed" | "disabled"
----@field address?   string   Where callers on the network reach this machine, while running.
----@field auth_url?  string   The sign-in link while state is needs_login.
+---@field address?   string                                                                            Where callers on the network reach this machine, while running.
+---@field auth_url?  string                                                                            The sign-in link while state is needs_login.
 ---@field error?     string
 
 ---@class rex.BlockCreator
@@ -103,8 +133,14 @@
 ---@field description     string
 ---@field options_schema? any
 ---@field ui?             rex.BlockUi[]
----@field drag?           boolean        True if items can be dragged out of its blocks.
----@field drop?           rex.DropKind[] What its blocks accept when items are dropped on them.
+---@field drag?           boolean         True if items can be dragged out of its blocks.
+---@field drop?           rex.DropKind[]  What its blocks accept when items are dropped on them.
+---@field open?           rex.OpenClaim[]
+
+---@class rex.OpenClaim
+---@field types string[]               MIME types or wildcards such as image/* and */*.
+---@field rank? "default" | "fallback" Breaks ties between equally specific matches.
+---@field many? boolean                Accepts several items in one call.
 
 -- Listed in order of preference; skip kinds you don't know.
 ---@alias rex.BlockUi "terminal" | string
@@ -116,7 +152,7 @@
 ---@field state     "starting" | "unavailable"
 ---@field reason    string
 ---@field message?  string
----@field retry_at? string RFC 3339 timestamp.
+---@field retry_at? string                     RFC 3339 timestamp.
 
 -- Client methods use ctx.client_id unless client_id is supplied explicitly.
 ---@class rex.Client
@@ -295,8 +331,8 @@
 ---@field restart fun(name: string): table?, string? Restarts a block plugin that server.status lists.
 
 ---@class rex.Plugin
----@field name      string   Lowercase letters, digits, '.', '-', and '_', starting and ending with a letter or digit.
----@field command   string[] First element must be an absolute executable path, followed by any arguments.
+---@field name      string                Lowercase letters, digits, '.', '-', and '_', starting and ending with a letter or digit.
+---@field command   string[]              First element must be an absolute executable path, followed by any arguments.
 ---@field env?      table<string, string>
 ---@field settings? table
 ---@field enabled?  boolean
@@ -314,8 +350,8 @@
 
 ---@alias rex.Host rex.HostEndpoints | rex.HostEndpoint
 
--- Settings are only used for resume rules today, under resume.trust.<program>
--- and resume.defaults. false removes a named item, such as a rule or a flag.
+-- open.handlers.<MIME type> selects a block flavor for opening files.
+-- Under resume.trust.<program> and resume.defaults, false removes a rule or flag.
 ---@alias rex.SettingValue boolean | number | string | rex.resume.Rule | rex.resume.Flag | string[] | table
 
 ---@class rex.Match
@@ -363,9 +399,11 @@
 ---@alias rex.Bounds [number, number, number, number] | { x: number, y: number, w: number, h: number }
 
 ---@class rex.BlockSpec
----@field flavor   string                                             For example, com.superlogical.terminal.shell or com.superlogical.fs.browser.
+---@field flavor   string           For example, com.superlogical.terminal.shell or com.superlogical.fs.browser.
 ---@field label?   string
----@field options? rex.TerminalOptions | rex.FsBrowserOptions | table Options depend on the flavor.
+---@field options? rex.BlockOptions
+
+---@alias rex.BlockOptions rex.TerminalOptions | rex.FsBrowserOptions | rex.ViewerOptions | table
 
 ---@alias rex.Layout rex.BlockLayout | rex.SplitLayout
 
@@ -417,8 +455,9 @@
 
 ---@class rex.Exec
 ---@overload fun(argv: string[], opts?: rex.ExecOptions): rex.ExecResult?, string?
----@field start   fun(argv: string[], opts?: rex.ExecStartOptions): rex.ProcessHandle?, string?
----@field session fun(argv: string[], opts?: rex.ExecSessionOptions): rex.ExecSessionResult?, string? Runs on the session's host.
+---@field login_path fun(): string?, string?
+---@field start      fun(argv: string[], opts?: rex.ExecStartOptions): rex.ProcessHandle?, string?
+---@field session    fun(argv: string[], opts?: rex.ExecSessionOptions): rex.ExecSessionResult?, string? Runs on the session's host.
 
 ---@class rex.ExecSessionOptions
 ---@field cwd?         string                        Working directory. Overrides block.
@@ -447,7 +486,50 @@
 ---@field cancel fun(self: rex.Timer)
 ---@field active fun(self: rex.Timer): boolean
 
+-- These paths are local to the process running Lua.
+---@class rex.Fs
+---@field exists     fun(path: string): boolean
+---@field stat       fun(path: string): rex.FileStat?, string?
+---@field list       fun(path: string): rex.FileEntry[]?, string?
+---@field realpath   fun(path: string): string?, string?
+---@field read       fun(path: string): string?, string?
+---@field write      fun(path: string, data: string): true?, string?
+---@field mkdir      fun(path: string): true?, string?               Creates missing parent directories.
+---@field home_dir   fun(): string?, string?
+---@field script_dir fun(): string?                                  Absent for inline scripts.
+
+---@alias rex.FileKind "file" | "directory" | "other"
+
+---@class rex.FileStat
+---@field kind       rex.FileKind
+---@field size       integer      Bytes.
+---@field mtime      number       Unix time in seconds.
+---@field executable boolean
+
+---@class rex.FileEntry
+---@field name  string
+---@field kind  rex.FileKind | "link" A broken link has kind "link".
+---@field link? boolean
+
+---@class rex.Lock
+---@field release fun(self: rex.Lock)
+
+-- Widths are terminal cells.
+---@class rex.Text
+---@field width         fun(text: string): integer
+---@field truncate      fun(text: string, width: integer, suffix?: string): string
+---@field truncate_left fun(text: string, width: integer, prefix?: string): string
+---@field pad           fun(text: string, width: integer): string
+---@field wrap          fun(text: string, width: integer): string[]
+
+---@class rex.Time
+---@field now       fun(): number                          Unix time in seconds.
+---@field monotonic fun(): number                          Seconds on a monotonic clock.
+---@field parse     fun(text: string): number?, string?    Parses an RFC 3339 timestamp.
+---@field format    fun(seconds: number): string?, string? Formats Unix time as RFC 3339.
+
 ---@class rex.Json
+---@field array  fun(values?: table): table                                     Marks a table so an empty array encodes as [].
 ---@field encode fun(value: any, opts?: { indent?: boolean }): string?, string?
 ---@field decode fun(text: string): any, string?                                JSON null becomes nil, and a null in an array is dropped.
 
@@ -518,6 +600,7 @@
 ---@field list_blocks           fun(args?: rex.session.Args): rex.session.ListBlocksResult?, string?
 ---@field list_clients          fun(args?: rex.session.Args): rex.session.ListClientsResult?, string?
 ---@field describe_block        fun(args: rex.session.BlockArgs): rex.session.DescribeBlockResult?, string?
+---@field open_items            fun(args: rex.session.OpenItemsArgs): rex.session.OpenItemsResult?, string?
 ---@field new_window            fun(args: rex.session.NewWindowArgs): rex.session.NewWindowResult?, string?
 ---@field new_split             fun(args: rex.session.NewSplitArgs): rex.session.NewSplitResult?, string?
 ---@field new_block             fun(args: rex.session.NewBlockArgs): rex.session.NewBlockResult?, string?
@@ -583,9 +666,12 @@
 ---@field program_status         fun(self: rex.BlockHandle, args?: table): rex.terminal.ProgramStatusResult?, string?
 ---@field program_resume_records fun(self: rex.BlockHandle, args?: table): rex.terminal.ProgramResumeRecordsResult?, string?
 ---@field list_dir               fun(self: rex.BlockHandle, args?: rex.terminal.ListDirArgs): rex.terminal.ListDirResult?, string?
----@field download_begin         fun(self: rex.BlockHandle, args: rex.terminal.DownloadArgs): rex.terminal.DownloadResult?, string?
----@field upload_begin           fun(self: rex.BlockHandle, args: rex.terminal.UploadArgs): rex.terminal.UploadResult?, string?
----@field drop                   fun(self: rex.BlockHandle, args?: rex.terminal.DropArgs): rex.terminal.DropResult?, string?                                                 Fails with code refused when the block declines the items.
+---@field download_begin         rex.DownloadBegin
+---@field upload_begin           rex.UploadBegin
+---@field selected               fun(self: rex.BlockHandle, args?: table): rex.fs.SelectedResult?, string?                                                                  File browser only.
+---@field drag                   fun(self: rex.BlockHandle, args?: rex.fs.DragArgs): rex.fs.DragResult?, string?
+---@field open                   fun(self: rex.BlockHandle, args: rex.viewer.OpenArgs): rex.viewer.OpenResult?, string?
+---@field drop                   fun(self: rex.BlockHandle, args?: rex.terminal.DropArgs): rex.terminal.DropResult?, string?                                                Fails with code refused when the block declines the items.
 ---@field input_mode             fun(self: rex.BlockHandle, args?: table): rex.terminal.InputModeResult?, string?
 ---@field modes                  fun(self: rex.BlockHandle, args?: table): rex.terminal.ModesResult?, string?
 ---@field ports                  fun(self: rex.BlockHandle, args?: table): rex.terminal.PortsResult?, string?
@@ -593,7 +679,20 @@
 ---@field clipboard_read         fun(self: rex.BlockHandle, args?: rex.terminal.ReadArgs): rex.terminal.ReadResult?, string?
 ---@field [string]               fun(self: rex.BlockHandle, args?: table): table?, string?                                                                                  Calls a method provided by the creator.
 
+---@class rex.DownloadBegin
+---@overload fun(self: rex.BlockHandle, args: rex.terminal.DownloadArgs): rex.terminal.DownloadResult?, string?
+---@overload fun(self: rex.BlockHandle, args: rex.fs.DownloadArgs): rex.fs.DownloadResult?, string?
+
+---@class rex.UploadBegin
+---@overload fun(self: rex.BlockHandle, args: rex.terminal.UploadArgs): rex.terminal.UploadResult?, string?
+---@overload fun(self: rex.BlockHandle, args: rex.fs.UploadArgs): rex.fs.UploadResult?, string?
+
 ---@class rex.BlockCall
+---@overload fun(creator: "com.superlogical.fs", method: "selected", args?: rex.BlockCallArgs): rex.fs.SelectedResult?, string?
+---@overload fun(creator: "com.superlogical.fs", method: "drag", args?: rex.fs.DragCallArgs | rex.fs.DragCall): rex.fs.DragResult?, string?
+---@overload fun(creator: "com.superlogical.fs", method: "download_begin", args: rex.fs.DownloadCallArgs | rex.fs.DownloadCall): rex.fs.DownloadResult?, string?
+---@overload fun(creator: "com.superlogical.fs", method: "upload_begin", args: rex.fs.UploadCallArgs | rex.fs.UploadCall): rex.fs.UploadResult?, string?
+---@overload fun(creator: "com.superlogical.viewer", method: "open", args: rex.viewer.OpenCallArgs | rex.viewer.OpenCall): rex.viewer.OpenResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "format", args?: rex.terminal.FormatCallArgs | rex.terminal.FormatCall): rex.terminal.FormatResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "process", args?: rex.terminal.CallArgs): rex.terminal.ProcessResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "pwd", args?: rex.terminal.CallArgs): rex.terminal.PwdResult?, string?
@@ -610,7 +709,7 @@
 ---@overload fun(creator: "com.superlogical.terminal", method: "list_dir", args?: rex.terminal.ListDirCallArgs | rex.terminal.ListDirCall): rex.terminal.ListDirResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "download_begin", args: rex.terminal.DownloadCallArgs | rex.terminal.DownloadCall): rex.terminal.DownloadResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "upload_begin", args: rex.terminal.UploadCallArgs | rex.terminal.UploadCall): rex.terminal.UploadResult?, string?
----@overload fun(creator: "com.superlogical.terminal", method: "drop", args?: rex.terminal.DropCallArgs | rex.terminal.DropCall): rex.terminal.DropResult?, string?
+---@overload fun(creator: "com.superlogical.terminal" | "com.superlogical.fs" | "com.superlogical.viewer", method: "drop", args?: rex.terminal.DropCallArgs | rex.terminal.DropCall): rex.terminal.DropResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "input_mode", args?: rex.terminal.CallArgs): rex.terminal.InputModeResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "modes", args?: rex.terminal.CallArgs): rex.terminal.ModesResult?, string?
 ---@overload fun(creator: "com.superlogical.terminal", method: "ports", args?: rex.terminal.CallArgs): rex.terminal.PortsResult?, string?
@@ -728,7 +827,7 @@
 ---@field creator_name? string
 ---@field flavor?       string
 ---@field host_id?      string
----@field host?         string ID of the hosts.list record the block was created with; absent on this server.
+---@field host?         string           ID of the hosts.list record the block was created with; absent on this server.
 ---@field placement     string
 ---@field window_id?    string
 ---@field layer_id?     string
@@ -780,7 +879,7 @@
 ---@field creator_name? string
 ---@field flavor?       string
 ---@field host_id?      string
----@field host?         string ID of the hosts.list record the block was created with; absent on this server.
+---@field host?         string           ID of the hosts.list record the block was created with; absent on this server.
 ---@field owner?        string
 ---@field availability? rex.Availability
 ---@field ui?           rex.BlockUi[]
@@ -822,6 +921,9 @@
 
 ---@class rex.FsBrowserOptions
 ---@field working_dir? string Absolute or starting with ~; it must exist. Defaults to the home directory.
+
+---@class rex.ViewerOptions
+---@field path? string Absolute or starting with ~. Omit to wait for an open or drop request.
 
 ---@class rex.TerminalSize
 ---@field columns         integer
@@ -1023,6 +1125,28 @@
 ---@field block rex.BlockInfo
 ---@field api?  rex.BlockApi
 
+---@class rex.OpenItem
+---@field kind  "file" | "directory"
+---@field path  string               Absolute path.
+---@field name? string
+---@field mime? string
+---@field size? integer
+
+---@class rex.session.OpenItem: rex.OpenItem
+---@field host_id? string Omit for an item on the server.
+
+---@class rex.session.OpenItemsArgs: rex.session.CreationArgs
+---@field items      rex.session.OpenItem[] From 1 to 4096 items.
+---@field index?     integer                Zero-based initial item. Defaults to 0.
+---@field opener?    string                 Block ID. Defaults to the focused block.
+---@field with?      string                 Force a specific block flavor.
+---@field direction? rex.Direction          Split along the longer side by default.
+
+---@class rex.session.OpenItemsResult: rex.Revision
+---@field block_id string
+---@field flavor   string
+---@field mime     string
+
 ---@class rex.session.NewWindowArgs: rex.session.CreationArgs
 ---@field window_label? string
 ---@field layout        rex.Layout
@@ -1049,9 +1173,9 @@
 ---@field revision   integer
 
 ---@class rex.session.NewBlockArgs: rex.session.CreationArgs
----@field host?    string Host ID from hosts.list. Defaults to this server.
+---@field host?    string           Host ID from hosts.list. Defaults to this server.
 ---@field flavor   string
----@field options? any
+---@field options? rex.BlockOptions
 ---@field label?   string
 
 ---@class rex.session.NewBlockResult
@@ -1157,6 +1281,78 @@
 ---@field client_id string
 ---@field view      rex.SessionView
 
+---@class rex.BlockCallArgs
+---@field session_id? string
+---@field block_id?   rex.BlockTarget
+
+---@class rex.fs.SelectedResult
+---@field items? rex.fs.SelectedItem[] Absent when nothing is selected.
+
+---@class rex.fs.SelectedItem
+---@field kind         "file" | "directory" | "link" | "other"
+---@field name         string
+---@field path         string                                  Absolute path of the entry, including the link itself for symlinks.
+---@field mime?        string
+---@field size?        integer
+---@field modified_at? string
+
+---@class rex.fs.DragArgs
+---@field at? { x: integer, y: integer } Zero-based cell where the drag starts.
+
+---@class rex.fs.DragCallArgs: rex.BlockCallArgs, rex.fs.DragArgs
+
+---@class rex.fs.DragCall: rex.BlockCallArgs
+---@field args? rex.fs.DragArgs
+
+---@class rex.fs.DragResult
+---@field items? rex.DropItem[]
+
+-- File browser transfers use a tar stream, including for a single file.
+---@class rex.fs.DownloadArgs
+---@field ref        string   A new UUID prefixed with "download:".
+---@field paths      string[] Paths or glob patterns relative to the block's working directory, absolute or starting with ~.
+---@field recursive? boolean  Required for directories.
+
+---@class rex.fs.DownloadCallArgs: rex.BlockCallArgs, rex.fs.DownloadArgs
+
+---@class rex.fs.DownloadCall: rex.BlockCallArgs
+---@field args rex.fs.DownloadArgs
+
+---@class rex.fs.TransferSize
+---@field roots   integer Top-level entries.
+---@field entries integer All archive entries, including roots.
+---@field size    integer Total file content in bytes.
+
+---@class rex.fs.DownloadResult: rex.fs.TransferSize
+---@field ticket        string
+---@field expires_in_ms integer
+
+---@class rex.fs.UploadArgs: rex.fs.TransferSize
+---@field ref   string A new UUID prefixed with "upload:".
+---@field path? string Defaults to the block's working directory.
+
+---@class rex.fs.UploadCallArgs: rex.BlockCallArgs, rex.fs.UploadArgs
+
+---@class rex.fs.UploadCall: rex.BlockCallArgs
+---@field args rex.fs.UploadArgs
+
+---@class rex.fs.UploadResult
+---@field ticket        string
+---@field expires_in_ms integer
+---@field path          string
+
+---@class rex.viewer.OpenArgs
+---@field items  rex.OpenItem[]
+---@field index? integer        Zero-based initial item.
+
+---@class rex.viewer.OpenCallArgs: rex.BlockCallArgs, rex.viewer.OpenArgs
+
+---@class rex.viewer.OpenCall: rex.BlockCallArgs
+---@field args rex.viewer.OpenArgs
+
+---@class rex.viewer.OpenResult
+---@field declined? boolean True when another block should be tried.
+
 ---@class rex.terminal.FormatCall: rex.terminal.CallArgs
 ---@field args? rex.terminal.FormatArgs
 
@@ -1166,9 +1362,7 @@
 ---@field total?  integer
 ---@field eof?    boolean
 
----@class rex.terminal.CallArgs
----@field session_id? string
----@field block_id?   rex.BlockTarget
+---@class rex.terminal.CallArgs: rex.BlockCallArgs
 
 ---@class rex.terminal.ProcessResult
 ---@field last_exit?  rex.ExitStatus    Absent while the terminal program is still running.
@@ -1268,15 +1462,15 @@
 
 ---@class rex.DropItem
 ---@field kind  "file" | "directory" | "data" Treat other values as data.
----@field name? string                         A file name, never a path.
+---@field name? string                        A file name, never a path.
 ---@field mime? string
 ---@field size? integer
----@field path? string                         Only when the target block has the same host_id as the machine that holds the item.
----@field data? string                         Small content, base64 encoded; at most 64 KiB for all the items of one drag.
----@field ref?  string                         A data ref on the source block; never forward it to the target.
+---@field path? string                        Only when the target block has the same host_id as the machine that holds the item.
+---@field data? string                        Small content, base64 encoded; at most 64 KiB for all the items of one drag.
+---@field ref?  string                        A data ref on the source block; never forward it to the target.
 
 ---@class rex.terminal.DropResult
----@field send? { item: integer, ref: string }[] Items whose content the block wants, by index in items, and the data ref to send each one to.
+---@field send? { item: integer, ref: string } [] Items whose content the block wants, by index in items, and the data ref to send each one to.
 
 ---@class rex.terminal.DropCallArgs: rex.terminal.CallArgs, rex.terminal.DropArgs
 

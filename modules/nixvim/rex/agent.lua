@@ -63,10 +63,8 @@ local function line_marks()
 	return "'<", "'>"
 end
 
-local script = vim.api.nvim_get_runtime_file("rex/agent-panes.lua", false)[1]
-
 local function pick_agent()
-	local agents = rex({ "do", script, "-b", block, "--json" })
+	local agents = rex({ "do", "list_agents", "-b", block, "--json" })
 	if not agents then return end
 	if #agents == 1 then return agents[1] end
 	local choice = async.await(3, vim.ui.select, agents, {
@@ -84,7 +82,7 @@ local function send(args)
 		agent = picked.block_id
 	end
 	args.to = agent
-	local reply = rex({ "do", script, "-b", block, "--args", "-", "--json" }, vim.json.encode(args))
+	local reply = rex({ "do", "send_to_agent", "-b", block, "--args", "-", "--json" }, vim.json.encode(args))
 	if not reply or reply.sent then return end
 	agent = nil
 	if just_picked then return notify("The agent closed before the text reached it") end

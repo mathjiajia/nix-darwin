@@ -1,5 +1,3 @@
--- Neovim's config installs this script. Its <leader>a keys run it with rex do.
-
 local TERMINAL = "com.superlogical.terminal"
 local AGENT_APPS = { ["claude-code"] = true, codex = true }
 
@@ -27,13 +25,14 @@ local function agent_in(block)
 	end
 end
 
-local function session_agents()
+local M = { NONE = "no Codex or Claude Code pane in this session" }
+
+function M.list()
 	local agents = {}
 	for _, block in ipairs(assert(rex.session.list_blocks {}).blocks or {}) do
 		local agent = agent_in(block)
 		if agent then table.insert(agents, agent) end
 	end
-	if #agents == 0 then error("no Codex or Claude Code pane in this session", 0) end
 	return agents
 end
 
@@ -52,20 +51,42 @@ local function mention(file, cwd, first, last)
 	return "@" .. reference
 end
 
-local args = rex.args
-if not args.to then return session_agents() end
+---@return boolean sent false when the target no longer runs an agent
+function M.send(args)
+	local target = rex.session.describe_block { block_id = args.to }
+	local agent, terminal = agent_in(target and target.block)
+	if not agent or not terminal then return false end
 
-local target = rex.session.describe_block { block_id = args.to }
-local agent, terminal = agent_in(target and target.block)
-if not agent or not terminal then return { sent = false } end
+	local mentions = {
+		file = mention(args.file, agent.cwd),
+		this = mention(args.file, agent.cwd, args.line_start, args.line_end)
+	}
+	local text = (args.text or "{this}"):gsub("{(%a+)}", mentions)
+	-- A trailing space keeps the cursor off a mention, so the agent's file completion stays closed.
+	if not text:find("%s$") then text = text .. " " end
+	assert(terminal:input { parts = { { paste = text } } })
+	assert(rex.session.focus_block { block_id = terminal })
+	return true
+end
 
-local mentions = {
-	file = mention(args.file, agent.cwd),
-	this = mention(args.file, agent.cwd, args.line_start, args.line_end)
+-- Neovim's <leader>a keys run these two actions.
+rex.action {
+	name = "list_agents",
+	title = "List Agents",
+	category = "Agents",
+	run = function ()
+		local agents = M.list()
+		if #agents == 0 then error(M.NONE, 0) end
+		return agents
+	end
 }
-local text = (args.text or "{this}"):gsub("{(%a+)}", mentions)
--- A trailing space keeps the cursor off a mention, so the agent's file completion stays closed.
-if not text:find("%s$") then text = text .. " " end
-assert(terminal:input { parts = { { paste = text } } })
-assert(rex.session.focus_block { block_id = terminal })
-return { sent = true }
+
+rex.action {
+	name = "send_to_agent",
+	title = "Send to Agent",
+	category = "Agents",
+	args = { to = "string", file = "string", line_start = "integer?", line_end = "integer?", text = "string?" },
+	run = function (_, args) return { sent = M.send(args) } end
+}
+
+return M

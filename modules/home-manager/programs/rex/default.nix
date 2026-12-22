@@ -34,6 +34,7 @@ in
 
   xdg.configFile = {
     "rex/projects.lua".source = "${rexProjects}/projects.lua";
+    "rex/agents.lua".source = ./agents.lua;
     "rex/floats.lua".source = ./floats.lua;
     "rex/.emmyrc.json".source = ./.emmyrc.json;
     "fish/completions/rex.fish".text = # fish
