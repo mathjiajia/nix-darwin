@@ -14,7 +14,6 @@
       persistent-apps = [
         "/System/Applications/Apps.app"
         "/System/Cryptexes/App/System/Applications/Safari.app"
-        # "/System/Applications/Mail.app"
         "/Applications/Fog.app"
         "/System/Applications/Calendar.app"
         "/System/Applications/Reminders.app"
@@ -25,8 +24,7 @@
         "/Applications/ChatGPT.app"
         "/Applications/Visual Studio Code.app"
         "/Applications/Rex.app"
-        # "/Applications/sioyek.app"
-        "/Applications/Skim.app"
+        "/Applications/Darkline.app"
         "/Applications/Zotero.app"
         "/Applications/PDF Expert.app"
       ]

@@ -204,26 +204,67 @@ rex.action {
 	end
 }
 
+local function browser_selection(block_id)
+	return block_id and rex.block.call("com.superlogical.fs", "selected", { block_id = block_id })
+end
+
 local function selected_path(block_id)
-	local selected = block_id and rex.block.call("com.superlogical.fs", "selected", { block_id = block_id })
+	local selected = browser_selection(block_id)
 	local item = selected and selected.items and selected.items[1]
 	return item and item.path
+end
+
+-- While filtering or renaming, the last line is a text prompt and keys are input.
+-- The browser's shortcuts method lists the same keys in both states.
+local function accepts_shortcuts(block_id)
+	local browser = rex.block(block_id)
+	local screen = browser and browser:format { trim = true }
+	local footer = screen and screen.content:match("([^\n]*)\n*$") or ""
+	return footer:match("^enter open") or footer:match("^Sent to clipboard:")
 end
 
 local function bind_in_browser(key, run)
 	rex.bind(key, function (ctx)
 		local path = selected_path(ctx.block_id)
-		if not path then return false end
-
-		-- While filtering or renaming, the last line is a text prompt and the key is input.
-		local screen = rex.block():format { trim = true }
-		local footer = screen and screen.content:match("([^\n]*)\n*$") or ""
-		if not (footer:match("^enter open") or footer:match("^Sent to clipboard:")) then return false end
-
+		if not path or not accepts_shortcuts(ctx.block_id) then return false end
 		run(ctx, path)
 		return true
 	end)
 end
+
+rex.action {
+	name = "go_to_folder",
+	title = "Go to",
+	category = "File Browser",
+	args = { path = "string" },
+	run = function (ctx, args)
+		assert(rex.block.call("com.superlogical.fs", "go_to", { block_id = ctx.block_id, path = args.path }))
+	end
+}
+
+-- The folder keys match Yazi's g prefix. The browser uses g itself, so the prefix here is z.
+local GO_TO = {
+	{ "d", "~/Downloads" },
+	{ "c", "~/.config" },
+	{ "n", "~/.config/nix-darwin" },
+	{ "a", "~/Documents/AIGC" },
+	{ "p", "~/Documents/Projects" },
+	{ "r", "~/Documents/Review" },
+	{ "t", "~/Documents/Talks" },
+	{ "b", "~/Library/Mobile Documents/com~apple~CloudDocs/Books" }
+}
+
+rex.mode("goto", { exclusive = true })
+for i = #GO_TO, 1, -1 do -- Rex's key hints list the newest binding first
+	local key, path = unpack(GO_TO[i])
+	rex.bind("goto/" .. key, "go_to_folder", { path = path })
+end
+
+rex.bind("z", function (ctx)
+	if not browser_selection(ctx.block_id) or not accepts_shortcuts(ctx.block_id) then return false end
+	assert(rex.client.perform { action = "client.mode.enter", args = { name = "goto", once = true } })
+	return true
+end)
 
 bind_in_browser("o", function (ctx, path)
 	local _, layer = location(ctx.block_id)

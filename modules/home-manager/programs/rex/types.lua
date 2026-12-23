@@ -4,7 +4,7 @@
 -- Lua API: https://www.superlogical.com/rex/docs/reference/lua
 -- Custom UI: https://www.superlogical.com/rex/docs/customize/custom-ui
 -- Resume rules: https://www.superlogical.com/rex/docs/customize/resume-rules
--- Checked against Rex 1.1.0-preview.2 (API 64).
+-- Checked against Rex 1.1.0-preview.3 (API 65).
 
 ---@class rex: rex.Server
 ---@field bind        fun(key: string, action: string | rex.KeyHandler, args?: table)                              Config only; named actions are bound at load time.
@@ -30,6 +30,7 @@
 ---@field time        rex.Time
 ---@field time_left   fun(): number                                                                                Seconds remaining, or math.huge without a deadline.
 ---@field json        rex.Json
+---@field profile     rex.Profile
 ---@field log         fun(level_or_message: rex.LogLevel | string, message?: string)                               With one argument, the level is info.
 ---@field on          rex.On                                                                                       Register handlers at load time in a config or script.
 ---@field wait        rex.Wait                                                                                     Script only; timeout is in seconds.
@@ -489,19 +490,21 @@
 -- These paths are local to the process running Lua.
 ---@class rex.Fs
 ---@field exists     fun(path: string): boolean
----@field stat       fun(path: string): rex.FileStat?, string?
+---@field stat       fun(path: string, opts?: { follow?: boolean }): rex.FileStat?, string? follow = false describes a link itself.
 ---@field list       fun(path: string): rex.FileEntry[]?, string?
 ---@field realpath   fun(path: string): string?, string?
 ---@field read       fun(path: string): string?, string?
 ---@field write      fun(path: string, data: string): true?, string?
----@field mkdir      fun(path: string): true?, string?               Creates missing parent directories.
+---@field mkdir      fun(path: string, opts?: { exclusive?: boolean }): true?, string? Creates missing parent directories. exclusive fails when path already exists.
+---@field remove     fun(path: string): true?, string?               Removes a file, a link, or an empty directory. A missing path also returns true.
+---@field symlink    fun(target: string, path: string): true?, string? Fails when path already exists.
 ---@field home_dir   fun(): string?, string?
 ---@field script_dir fun(): string?                                  Absent for inline scripts.
 
 ---@alias rex.FileKind "file" | "directory" | "other"
 
 ---@class rex.FileStat
----@field kind       rex.FileKind
+---@field kind       rex.FileKind | "link" "link" only with follow = false.
 ---@field size       integer      Bytes.
 ---@field mtime      number       Unix time in seconds.
 ---@field executable boolean
@@ -530,8 +533,38 @@
 
 ---@class rex.Json
 ---@field array  fun(values?: table): table                                     Marks a table so an empty array encodes as [].
+---@field null   rex.JsonNull                                                   Encodes as null.
 ---@field encode fun(value: any, opts?: { indent?: boolean }): string?, string?
----@field decode fun(text: string): any, string?                                JSON null becomes nil, and a null in an array is dropped.
+---@field decode fun(text: string, opts?: { keep_null?: boolean }): any, string? JSON null becomes nil, and a null in an array is dropped. keep_null puts rex.json.null there instead.
+
+---@class rex.JsonNull
+
+-- Samples the running line about once a millisecond. Time spent waiting does not count.
+---@class rex.Profile
+---@field start fun(opts?: { interval?: number }) Seconds between samples; defaults to 0.001, at least 0.0001. Raises an error when a profile is already running.
+---@field stop  fun(): rex.ProfileResult?         Returns nil when no profile is running.
+---@field callbacks fun(): table                Block plugins only: how often each callback ran and how long it took. Empty elsewhere.
+
+-- print and rex.log show the result as text. Multiply samples by interval for seconds.
+---@class rex.ProfileResult
+---@field duration  number
+---@field interval  number
+---@field samples   integer
+---@field dropped   integer               Samples without a line, because the profile was full.
+---@field lines     rex.ProfileLine[]     Slowest first.
+---@field functions rex.ProfileFunction[] Highest self first.
+
+---@class rex.ProfileLine
+---@field source  string
+---@field line    integer
+---@field samples integer
+
+---@class rex.ProfileFunction
+---@field name   string
+---@field source string
+---@field line   integer 0 for code outside any function.
+---@field self   integer Samples in the function itself.
+---@field total  integer Samples in the function and the functions it called.
 
 -- Event names remain open to plugins and future Rex versions.
 ---@alias rex.EventName
@@ -669,6 +702,26 @@
 ---@field download_begin         rex.DownloadBegin
 ---@field upload_begin           rex.UploadBegin
 ---@field selected               fun(self: rex.BlockHandle, args?: table): rex.fs.SelectedResult?, string?                                                                  File browser only.
+---@field shortcuts              fun(self: rex.BlockHandle, args?: table): rex.fs.ShortcutsResult?, string? File browser only, like the methods up to toggle_hidden.
+---@field filter                 fun(self: rex.BlockHandle, args: { text: string }): table?, string? Stays until clear_filter or another folder.
+---@field clear_filter           fun(self: rex.BlockHandle, args?: table): table?, string? Fails when there is no filter.
+---@field go_to                  fun(self: rex.BlockHandle, args: { path: string }): table?, string? Returns before the folder loads, like the other methods that change folder.
+---@field go_home                fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field go_parent              fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field enter_folder           fun(self: rex.BlockHandle, args?: rex.fs.PathArgs): table?, string?
+---@field open_entry             fun(self: rex.BlockHandle, args?: rex.fs.PathArgs): table?, string? Does what Enter does.
+---@field rename                 fun(self: rex.BlockHandle, args: { name: string, path?: string }): table?, string? Never replaces another item. Returns before the rename finishes.
+---@field copy_path              fun(self: rex.BlockHandle, args?: rex.fs.PathArgs): table?, string?
+---@field copy_folder_path       fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field reload                 fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field cancel_read            fun(self: rex.BlockHandle, args?: table): table?, string? Fails when no folder is loading.
+---@field select_first           fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field select_last            fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field select_next            fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field select_previous        fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field page_down              fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field page_up                fun(self: rex.BlockHandle, args?: table): table?, string?
+---@field toggle_hidden          fun(self: rex.BlockHandle, args?: table): table?, string?
 ---@field drag                   fun(self: rex.BlockHandle, args?: rex.fs.DragArgs): rex.fs.DragResult?, string?
 ---@field open                   fun(self: rex.BlockHandle, args: rex.viewer.OpenArgs): rex.viewer.OpenResult?, string?
 ---@field drop                   fun(self: rex.BlockHandle, args?: rex.terminal.DropArgs): rex.terminal.DropResult?, string?                                                Fails with code refused when the block declines the items.
@@ -689,6 +742,7 @@
 
 ---@class rex.BlockCall
 ---@overload fun(creator: "com.superlogical.fs", method: "selected", args?: rex.BlockCallArgs): rex.fs.SelectedResult?, string?
+---@overload fun(creator: "com.superlogical.fs", method: "shortcuts", args?: rex.BlockCallArgs): rex.fs.ShortcutsResult?, string?
 ---@overload fun(creator: "com.superlogical.fs", method: "drag", args?: rex.fs.DragCallArgs | rex.fs.DragCall): rex.fs.DragResult?, string?
 ---@overload fun(creator: "com.superlogical.fs", method: "download_begin", args: rex.fs.DownloadCallArgs | rex.fs.DownloadCall): rex.fs.DownloadResult?, string?
 ---@overload fun(creator: "com.superlogical.fs", method: "upload_begin", args: rex.fs.UploadCallArgs | rex.fs.UploadCall): rex.fs.UploadResult?, string?
@@ -1296,6 +1350,23 @@
 ---@field size?        integer
 ---@field modified_at? string
 
+-- path is absolute, starts with ~, or is relative to the folder on the screen. Defaults to the selected item.
+---@class rex.fs.PathArgs
+---@field path? string
+
+---@class rex.fs.ShortcutsResult
+---@field actions rex.fs.Shortcut[]?
+
+---@class rex.fs.Shortcut
+---@field method           string
+---@field title            string
+---@field args?            table
+---@field description?     string
+---@field category?        string
+---@field keys?            string[] Such as r or ctrl+c. Also listed while a filter or rename prompt takes the keys as text.
+---@field checked?         boolean
+---@field disabled_reason? string   Set when the action cannot run now.
+
 ---@class rex.fs.DragArgs
 ---@field at? { x: integer, y: integer } Zero-based cell where the drag starts.
 
@@ -1577,3 +1648,99 @@
 
 ---@type rex
 rex = {}
+
+-- Rex adds these globals to Lua 5.1.
+
+---@class rex.Bit
+---@field band    fun(a: integer, ...: integer): integer
+---@field bor     fun(a: integer, ...: integer): integer
+---@field bxor    fun(a: integer, ...: integer): integer
+---@field bnot    fun(a: integer): integer
+---@field lshift  fun(a: integer, n: integer): integer
+---@field rshift  fun(a: integer, n: integer): integer
+---@field arshift fun(a: integer, n: integer): integer
+---@field rol     fun(a: integer, n: integer): integer
+---@field ror     fun(a: integer, n: integer): integer
+---@field bswap   fun(a: integer): integer
+---@field tobit   fun(a: integer): integer
+---@field tohex   fun(a: integer, digits?: integer): string Defaults to 8 digits; a negative count gives capitals.
+
+---@type rex.Bit
+bit = {}
+
+-- Positions count bytes.
+---@class rex.Utf8
+---@field charpattern string
+---@field char        fun(...: integer): string
+---@field len         fun(s: string, i?: integer, j?: integer): integer?, integer? Returns nil and the position of the first invalid byte.
+---@field codepoint   fun(s: string, i?: integer, j?: integer): integer ...
+---@field codes       fun(s: string): (fun(s: string, position: integer): integer, integer), string, integer
+---@field offset      fun(s: string, n: integer, i?: integer): integer?
+
+---@type rex.Utf8
+utf8 = {}
+
+-- Offsets count from 0. Reads and writes are little-endian, and an offset outside the buffer raises an error.
+---@class rex.Buffer
+---@operator len: integer
+---@field len         fun(self: rex.Buffer): integer
+---@field tostring    fun(self: rex.Buffer): string
+---@field readu8      fun(self: rex.Buffer, offset: integer): integer
+---@field readi8      fun(self: rex.Buffer, offset: integer): integer
+---@field readu16     fun(self: rex.Buffer, offset: integer): integer
+---@field readi16     fun(self: rex.Buffer, offset: integer): integer
+---@field readu32     fun(self: rex.Buffer, offset: integer): integer
+---@field readi32     fun(self: rex.Buffer, offset: integer): integer
+---@field readf32     fun(self: rex.Buffer, offset: integer): number
+---@field readf64     fun(self: rex.Buffer, offset: integer): number
+---@field writeu8     fun(self: rex.Buffer, offset: integer, value: integer)
+---@field writei8     fun(self: rex.Buffer, offset: integer, value: integer)
+---@field writeu16    fun(self: rex.Buffer, offset: integer, value: integer)
+---@field writei16    fun(self: rex.Buffer, offset: integer, value: integer)
+---@field writeu32    fun(self: rex.Buffer, offset: integer, value: integer)
+---@field writei32    fun(self: rex.Buffer, offset: integer, value: integer)
+---@field writef32    fun(self: rex.Buffer, offset: integer, value: number)
+---@field writef64    fun(self: rex.Buffer, offset: integer, value: number)
+---@field readstring  fun(self: rex.Buffer, offset: integer, count: integer): string
+---@field writestring fun(self: rex.Buffer, offset: integer, value: string, count?: integer)
+---@field fill        fun(self: rex.Buffer, offset: integer, value: integer, count?: integer)
+---@field copy        fun(self: rex.Buffer, offset: integer, source: rex.Buffer, from?: integer, count?: integer)
+---@field pack        fun(self: rex.Buffer, offset: integer, format: string, ...: any): integer Returns the offset after the values.
+---@field unpack      fun(self: rex.Buffer, offset: integer, format: string): any ...           Returns the values, then the offset after them.
+
+---@class rex.BufferLibrary: rex.Buffer
+---@field create     fun(size: integer): rex.Buffer
+---@field fromstring fun(s: string): rex.Buffer
+
+---@type rex.BufferLibrary
+buffer = {}
+
+---@param format string
+---@param ... any
+---@return string
+function string.pack(format, ...) end
+
+-- Returns the values, then the position after them.
+---@param format string
+---@param s string
+---@param pos? integer
+---@return any ...
+function string.unpack(format, s, pos) end
+
+---@param format string Formats with s or z raise an error.
+---@return integer
+function string.packsize(format) end
+
+---@param a table
+---@param first integer
+---@param last integer
+---@param to integer
+---@param target? table Defaults to a.
+---@return table target
+function table.move(a, first, last, to, target) end
+
+---@param ... any
+---@return { n: integer, [integer]: any }
+function table.pack(...) end
+
+table.unpack = unpack
