@@ -15,13 +15,19 @@
         forwardSearchAfter = false;
       };
       forwardSearch = {
-        executable = "/Applications/Skim.app/Contents/SharedSupport/displayline";
+        executable = "/Applications/Darkline.app/Contents/MacOS/Darkline";
         args = [
-          "-r"
-          "%l"
+          "--synctex-forward"
+          "%l:%f"
           "%p"
-          "%f"
         ];
+        # executable = "/Applications/Skim.app/Contents/SharedSupport/displayline";
+        # args = [
+        #   "-r"
+        #   "%l"
+        #   "%p"
+        #   "%f"
+        # ];
         # executable = "/Applications/sioyek.app/Contents/MacOS/sioyek";
         # args = [
         #   "--reuse-window"
