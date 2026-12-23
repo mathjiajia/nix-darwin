@@ -24,8 +24,7 @@ local function location(block_id)
 	end
 end
 
--- Opening a file can put a viewer beside the browser, in either pane order.
----@param layer rex.Layer
+---@param layer   rex.Layer
 ---@param matches fun(block: rex.LayerBlock): boolean
 local function float_block(layer, matches)
 	if layer.kind ~= "floating" then return end
@@ -82,6 +81,17 @@ local FLOAT = [[
 	hide_float # closing a visible float would focus some other pane
 ]]
 
+local function git_root(dir)
+	if not rex.fs.exists(dir) then -- the session is on another machine
+		local git = rex.exec.session({ "git", "rev-parse", "--show-toplevel" }, { cwd = dir })
+		return git and git.ok and git.output
+	end
+	while dir do
+		if rex.fs.exists(dir .. "/.git") then return dir end
+		dir = dir:match("^(.+)/")
+	end
+end
+
 for _, title in ipairs({ "Lazygit", "Btop" }) do
 	local program = title:lower()
 	local function is_program(block)
@@ -91,8 +101,7 @@ for _, title in ipairs({ "Lazygit", "Btop" }) do
 	toggle_action(title, is_program, function (window, cwd)
 		local label = program
 		if program == "lazygit" and cwd then
-			local git = rex.exec.session({ "git", "rev-parse", "--show-toplevel" }, { cwd = cwd })
-			if git and git.ok then cwd = git.output end
+			cwd = git_root(cwd) or cwd
 			label = "lazygit " .. cwd
 		end
 		for _, float in ipairs(window.layers) do
@@ -111,16 +120,133 @@ for _, title in ipairs({ "Lazygit", "Btop" }) do
 	end)
 end
 
-local function is_browser(block)
-	return block.flavor == BROWSER
+---@param layer rex.Layer
+local function files_pane(layer)
+	for _, block in ipairs(layer.blocks or {}) do
+		if block.flavor == BROWSER and block.label == "files" then return block.block_id end
+	end
 end
 
-toggle_action("Files", is_browser, function (window, cwd)
-	for _, float in ipairs(window.layers) do
-		if float_block(float, is_browser) then return show(float) end
+local STATE_DIR = os.getenv("HOME") .. "/.local/state/rex"
+local FILE_SOURCES = STATE_DIR .. "/file-sources.json"
+local CHECK_SECONDS = 0.5
+local MAX_FAILURES = 20
+
+-- Saved to disk because a config reload starts a new Lua state.
+---@type table<string, { session_id: string, block_id: string }>
+local file_sources = rex.fs.exists(FILE_SOURCES) and rex.json.decode(rex.fs.read(FILE_SOURCES) or "{}") or {}
+
+local function save_file_sources()
+	rex.fs.mkdir(STATE_DIR)
+	local saved, err = rex.fs.write(FILE_SOURCES, assert(rex.json.encode(file_sources)))
+	if not saved then rex.log("warn", "Could not save the file browser's shell: " .. tostring(err)) end
+end
+
+local function source_terminal(files)
+	local source = file_sources[files]
+	return source and rex.block(source.block_id, { session = source.session_id, type = TERMINAL })
+end
+
+local shells = { fish = true, zsh = true, bash = true, sh = true }
+
+local function foreground_shell(pane)
+	local fg = pane and pane.foreground
+	if fg and shells[fg.name] and fg.cwd then return fg end
+end
+
+local function block_ids(session_id)
+	local listed = rex.session.list_blocks { session_id = session_id }
+	if not listed then return end
+	local ids = {}
+	for _, block in ipairs(listed.blocks or {}) do
+		ids[block.block_id] = true
 	end
-	new_float(window, BROWSER, "files", { working_dir = cwd })
+	return ids
+end
+
+-- Rex 1.1 preview ignores rex.on in init.lua. Check only while both panes exist.
+local function follow_shell(files)
+	local source = file_sources[files]
+	local failures = 0
+	local cwd
+
+	local function check()
+		local open = block_ids(source.session_id)
+		failures = open and 0 or failures + 1
+		local closed = open and not (open[files] and open[source.block_id])
+		if closed or failures == MAX_FAILURES then
+			file_sources[files] = nil
+			return save_file_sources()
+		end
+
+		local terminal = open and source_terminal(files)
+		local pane = terminal and terminal:process()
+		cwd = cwd or (pane and pane.foreground and pane.foreground.cwd)
+		-- Leave manual navigation alone until the shell changes directory.
+		local shell = foreground_shell(pane)
+		if shell and shell.cwd ~= cwd then
+			local browser = rex.block(files, { session = source.session_id })
+			if browser and browser:go_to { path = shell.cwd } then cwd = shell.cwd end
+		end
+		rex.after(CHECK_SECONDS, check)
+	end
+	check()
+end
+
+rex.after(0, function ()
+	local saved = {}
+	for files in pairs(file_sources) do
+		table.insert(saved, files)
+	end
+	for _, files in ipairs(saved) do
+		follow_shell(files)
+	end
 end)
+
+---@param window rex.Window
+local function tiled_layer(window)
+	for _, layer in ipairs(window.layers or {}) do
+		if layer.kind ~= "floating" then return layer end
+	end
+end
+
+rex.action {
+	name = "toggle_files",
+	title = "Toggle Files",
+	category = "File Browser",
+	run = function (ctx)
+		local window, layer = location(ctx.block_id)
+		if not window or not layer then error("this pane is not in a tab", 0) end
+		local tiled = tiled_layer(window)
+		if not tiled or not tiled.layout then error("this tab has no tiled pane", 0) end
+		local files = files_pane(tiled)
+		if files then
+			assert(assert(rex.block(files)):close())
+			return
+		end
+
+		local source = ctx.block_id
+		if layer.kind == "floating" then
+			hide(layer)
+			source = assert(location(ctx.block_id)).focused_block_id -- hiding the float focused it
+		end
+
+		-- Split the entire tab so the browser stays full height on the right.
+		local split = assert(rex.session.new_split {
+				anchor_id = tiled.layout.block_id or assert(tiled.layout.split).split_id,
+				direction = "horizontal",
+				side = "after",
+				ratio = 0.7,
+				focus = true,
+				layout = rex.layout.block { flavor = BROWSER, label = "files", options = { working_dir = pane_cwd(source) } }
+			})
+		if not source or not process(source).child then return end
+		local browser = assert(rex.block(assert(split.block_ids)[1]))
+		file_sources[browser.id] = { session_id = browser.session_id, block_id = source }
+		save_file_sources()
+		follow_shell(browser.id)
+	end
+}
 
 local NVIM_REMOTE_EXPR = [[
 	tui=$(pgrep -g "$1" -x nvim | head -n 1) # Yazi and lazygit run Neovim in their own process group
@@ -205,7 +331,8 @@ rex.action {
 }
 
 local function browser_selection(block_id)
-	return block_id and rex.block.call("com.superlogical.fs", "selected", { block_id = block_id })
+	local browser = block_id and rex.block(block_id, "com.superlogical.fs")
+	return browser and browser:selected()
 end
 
 local function selected_path(block_id)
@@ -244,13 +371,8 @@ rex.action {
 
 -- The folder keys match Yazi's g prefix. The browser uses g itself, so the prefix here is z.
 local GO_TO = {
-	{ "d", "~/Downloads" },
-	{ "c", "~/.config" },
-	{ "n", "~/.config/nix-darwin" },
-	{ "a", "~/Documents/AIGC" },
-	{ "p", "~/Documents/Projects" },
-	{ "r", "~/Documents/Review" },
-	{ "t", "~/Documents/Talks" },
+	{ "d", "~/Downloads" }, { "c", "~/.config" }, { "n", "~/.config/nix-darwin" }, { "a", "~/Documents/AIGC" },
+	{ "p", "~/Documents/Projects" }, { "r", "~/Documents/Review" }, { "t", "~/Documents/Talks" },
 	{ "b", "~/Library/Mobile Documents/com~apple~CloudDocs/Books" }
 }
 
@@ -266,13 +388,49 @@ rex.bind("z", function (ctx)
 	return true
 end)
 
+local function shell_path(path, shell)
+	-- Process cwd is physical. Resolve the parent but keep a selected symlink's name.
+	local parent, name = path:match("^(.+)/([^/]+)$")
+	if parent then path = (rex.fs.realpath(parent) or parent) .. "/" .. name end
+	local dir = shell.cwd:gsub("/$", "")
+	local up = ""
+	while path:sub(1, #dir + 1) ~= dir .. "/" do
+		if path == dir then return up .. "." end
+		dir = dir:match("^(.*)/")
+		up = up .. "../"
+	end
+	local relative = up .. path:sub(#dir + 2)
+	if relative:sub(1, 1) == "-" then relative = "./" .. relative end
+	if relative:match("^[%w_./+-]+$") then return relative end
+	-- Fish treats backslashes before another backslash or quote specially inside single quotes.
+	if shell.name == "fish" then relative = relative:gsub("\\", "\\\\") end
+	return "'" .. relative:gsub("'", "'\\''") .. "'"
+end
+
+bind_in_browser("i", function (ctx, path)
+	local source = source_terminal(ctx.block_id)
+	if not source then return rex.log("warn", "This file browser was not opened from a shell") end
+	local shell = foreground_shell(source:process())
+	if not shell then return rex.log("warn", "The file browser needs a shell at its prompt") end
+	if path:find("%c") then return rex.log("warn", "Cannot paste a path containing control characters") end
+	assert(source:input { parts = { { paste = shell_path(path, shell) .. " " } } })
+	assert(rex.session.focus_block { block_id = source.id })
+end)
+
 bind_in_browser("o", function (ctx, path)
 	local _, layer = location(ctx.block_id)
 	if layer and layer.kind == "floating" then
-		assert(rex.invoke("float_edit", { files = { path } }))
-	else
-		split_nvim(ctx.block_id, nil, { path })
+		return assert(rex.invoke("float_edit", { files = { path } }))
 	end
+
+	local anchor = ctx.block_id
+	if layer and files_pane(layer) == ctx.block_id then
+		-- Reuse or split the pane to the left, leaving the browser at its current width.
+		assert(rex.session.focus_direction { direction = "left" })
+		anchor = assert(location(ctx.block_id)).focused_block_id or ctx.block_id
+		if open_in(anchor, { path }) then return end
+	end
+	split_nvim(anchor, nil, { path })
 end)
 
 rex.action {

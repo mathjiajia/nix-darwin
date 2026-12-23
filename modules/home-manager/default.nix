@@ -47,7 +47,16 @@
       pyrefly
       ruff
       taplo
-      texlab
+      # Remove the patch once https://github.com/latex-lsp/texlab/pull/1657 is released
+      (texlab.overrideAttrs (oldAttrs: {
+        patches = (oldAttrs.patches or [ ]) ++ [
+          (fetchpatch2 {
+            url = "https://github.com/latex-lsp/texlab/compare/50ac0b2...mathjiajia:203f274.diff?full_index=1";
+            excludes = [ "CHANGELOG.md" ];
+            hash = "sha256-uhHRjc0DD2Vmk4voHVZIOC3oByNyTAW3PfBym4Z48zY=";
+          })
+        ];
+      }))
 
       # Fonts
       lxgw-wenkai

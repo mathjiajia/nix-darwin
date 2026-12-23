@@ -32,7 +32,7 @@
 ---@field json        rex.Json
 ---@field profile     rex.Profile
 ---@field log         fun(level_or_message: rex.LogLevel | string, message?: string)                               With one argument, the level is info.
----@field on          rex.On                                                                                       Register handlers at load time in a config or script.
+---@field on          rex.On                                                                                       Script only; register handlers at load time. init.lua ignores it with a warning.
 ---@field wait        rex.Wait                                                                                     Script only; timeout is in seconds.
 ---@field sleep       fun(seconds: number)                                                                         Pauses the calling action or script.
 ---@field stop        fun(code?: integer)                                                                          Script only; exits immediately, defaulting to status 0.
@@ -156,6 +156,7 @@
 ---@field retry_at? string                     RFC 3339 timestamp.
 
 -- Client methods use ctx.client_id unless client_id is supplied explicitly.
+-- action, key, keymap, reply, and set_script always act as the caller and refuse another client's ID, so scripts must use rex.call for them.
 ---@class rex.Client
 ---@field queue      fun(name: string, args?: table)                                                                                                                                                In a config action, runs after the action succeeds; immediate in scripts. Raises an error when no client can be asked.
 ---@field inspect    fun(args?: { client_id?: string }): { client: rex.ConnectedClient, actions?: rex.ClientAction[] }?, string?
@@ -164,15 +165,14 @@
 ---@field set_label  fun(args: { label: string }): table?, string?                                                                                                                                  Sets the calling config client's label. An empty label clears it.
 ---@field undo_close fun(args?: table): { session_id?: string, window_id?: string, block_id?: string }?, string?                                                                                    Reopens the calling config client's most recent undoable close.
 ---@field action     fun(args: rex.client.ActionArgs): { result?: any, client_actions: { action: string, args?: table } [], ordered_after?: string }?, string?
----@field key        fun(args: { client_id?: string, session_id: string, key: rex.client.Key, block_id?: rex.BlockTarget, prefix?: string[] }): { handled: boolean }?, string?
+---@field key        fun(args: { session_id: string, key: rex.client.Key, block_id?: rex.BlockTarget, prefix?: string[] }): { handled: boolean }?, string?
 ---@field keymap     fun(args?: rex.client.KeymapArgs): rex.client.KeymapResult?, string?
----@field reply      fun(args: { client_id?: string, call_id: string, result?: any, error?: { code: string, message: string } }): table?, string?
----@field set_script fun(args: { client_id?: string, scripts: { name?: string, source: string } [] }): { bindings?: string[], all_keys?: boolean, diagnostics?: rex.client.Diagnostic[] }?, string?
+---@field reply      fun(args: { call_id: string, result?: any, error?: { code: string, message: string } }): table?, string?
+---@field set_script fun(args: { scripts: { name?: string, source: string } [] }): { bindings?: string[], all_keys?: boolean, diagnostics?: rex.client.Diagnostic[] }?, string?
 ---@field [string]   fun(args?: table): table?, string?                                                                                                                                             Other client methods are forwarded by name.
 
 ---@class rex.client.ActionRequest
 ---@field action      string
----@field client_id?  string
 ---@field args?       table
 ---@field session_id? string
 ---@field block_id?   rex.BlockTarget
@@ -183,6 +183,7 @@
 ---@field servers? { name: string, id: string } []
 
 ---@class rex.client.PerformArgs: rex.client.ActionRequest
+---@field client_id?  string
 ---@field timeout_ms? integer Defaults to 10000, up to 30000.
 
 ---@class rex.client.Key
@@ -199,7 +200,6 @@
 ---@alias rex.client.Diagnostic { severity: string, message: string, source?: string, action?: string, key?: string, mode?: string }
 
 ---@class rex.client.KeymapArgs
----@field client_id?      string
 ---@field actions?        rex.ClientAction[]
 ---@field server_actions? "all" | "configured" | "none"
 ---@field defaults?       rex.client.BindingLayer[]
@@ -495,18 +495,18 @@
 ---@field realpath   fun(path: string): string?, string?
 ---@field read       fun(path: string): string?, string?
 ---@field write      fun(path: string, data: string): true?, string?
----@field mkdir      fun(path: string, opts?: { exclusive?: boolean }): true?, string? Creates missing parent directories. exclusive fails when path already exists.
----@field remove     fun(path: string): true?, string?               Removes a file, a link, or an empty directory. A missing path also returns true.
----@field symlink    fun(target: string, path: string): true?, string? Fails when path already exists.
+---@field mkdir      fun(path: string, opts?: { exclusive?: boolean }): true?, string?      Creates missing parent directories. exclusive fails when path already exists.
+---@field remove     fun(path: string): true?, string?                                      Removes a file, a link, or an empty directory. A missing path also returns true.
+---@field symlink    fun(target: string, path: string): true?, string?                      Fails when path already exists.
 ---@field home_dir   fun(): string?, string?
----@field script_dir fun(): string?                                  Absent for inline scripts.
+---@field script_dir fun(): string?                                                         Absent for inline scripts.
 
 ---@alias rex.FileKind "file" | "directory" | "other"
 
 ---@class rex.FileStat
 ---@field kind       rex.FileKind | "link" "link" only with follow = false.
----@field size       integer      Bytes.
----@field mtime      number       Unix time in seconds.
+---@field size       integer               Bytes.
+---@field mtime      number                Unix time in seconds.
 ---@field executable boolean
 
 ---@class rex.FileEntry
@@ -532,8 +532,8 @@
 ---@field format    fun(seconds: number): string?, string? Formats Unix time as RFC 3339.
 
 ---@class rex.Json
----@field array  fun(values?: table): table                                     Marks a table so an empty array encodes as [].
----@field null   rex.JsonNull                                                   Encodes as null.
+---@field array  fun(values?: table): table                                      Marks a table so an empty array encodes as [].
+---@field null   rex.JsonNull                                                    Encodes as null.
 ---@field encode fun(value: any, opts?: { indent?: boolean }): string?, string?
 ---@field decode fun(text: string, opts?: { keep_null?: boolean }): any, string? JSON null becomes nil, and a null in an array is dropped. keep_null puts rex.json.null there instead.
 
@@ -541,9 +541,9 @@
 
 -- Samples the running line about once a millisecond. Time spent waiting does not count.
 ---@class rex.Profile
----@field start fun(opts?: { interval?: number }) Seconds between samples; defaults to 0.001, at least 0.0001. Raises an error when a profile is already running.
----@field stop  fun(): rex.ProfileResult?         Returns nil when no profile is running.
----@field callbacks fun(): table                Block plugins only: how often each callback ran and how long it took. Empty elsewhere.
+---@field start     fun(opts?: { interval?: number }) Seconds between samples; defaults to 0.001, at least 0.0001. Raises an error when a profile is already running.
+---@field stop      fun(): rex.ProfileResult?         Returns nil when no profile is running.
+---@field callbacks fun(): table                      Block plugins only: how often each callback ran and how long it took. Empty elsewhere.
 
 -- print and rex.log show the result as text. Multiply samples by interval for seconds.
 ---@class rex.ProfileResult
@@ -702,19 +702,19 @@
 ---@field download_begin         rex.DownloadBegin
 ---@field upload_begin           rex.UploadBegin
 ---@field selected               fun(self: rex.BlockHandle, args?: table): rex.fs.SelectedResult?, string?                                                                  File browser only.
----@field shortcuts              fun(self: rex.BlockHandle, args?: table): rex.fs.ShortcutsResult?, string? File browser only, like the methods up to toggle_hidden.
----@field filter                 fun(self: rex.BlockHandle, args: { text: string }): table?, string? Stays until clear_filter or another folder.
----@field clear_filter           fun(self: rex.BlockHandle, args?: table): table?, string? Fails when there is no filter.
----@field go_to                  fun(self: rex.BlockHandle, args: { path: string }): table?, string? Returns before the folder loads, like the other methods that change folder.
+---@field shortcuts              fun(self: rex.BlockHandle, args?: table): rex.fs.ShortcutsResult?, string?                                                                 File browser only, like the methods up to toggle_hidden.
+---@field filter                 fun(self: rex.BlockHandle, args: { text: string }): table?, string?                                                                        Stays until clear_filter or another folder.
+---@field clear_filter           fun(self: rex.BlockHandle, args?: table): table?, string?                                                                                  Fails when there is no filter.
+---@field go_to                  fun(self: rex.BlockHandle, args: { path: string }): table?, string?                                                                        Returns before the folder loads, like the other methods that change folder.
 ---@field go_home                fun(self: rex.BlockHandle, args?: table): table?, string?
 ---@field go_parent              fun(self: rex.BlockHandle, args?: table): table?, string?
 ---@field enter_folder           fun(self: rex.BlockHandle, args?: rex.fs.PathArgs): table?, string?
----@field open_entry             fun(self: rex.BlockHandle, args?: rex.fs.PathArgs): table?, string? Does what Enter does.
----@field rename                 fun(self: rex.BlockHandle, args: { name: string, path?: string }): table?, string? Never replaces another item. Returns before the rename finishes.
+---@field open_entry             fun(self: rex.BlockHandle, args?: rex.fs.PathArgs): table?, string?                                                                        Does what Enter does.
+---@field rename                 fun(self: rex.BlockHandle, args: { name: string, path?: string }): table?, string?                                                         Never replaces another item. Returns before the rename finishes.
 ---@field copy_path              fun(self: rex.BlockHandle, args?: rex.fs.PathArgs): table?, string?
 ---@field copy_folder_path       fun(self: rex.BlockHandle, args?: table): table?, string?
 ---@field reload                 fun(self: rex.BlockHandle, args?: table): table?, string?
----@field cancel_read            fun(self: rex.BlockHandle, args?: table): table?, string? Fails when no folder is loading.
+---@field cancel_read            fun(self: rex.BlockHandle, args?: table): table?, string?                                                                                  Fails when no folder is loading.
 ---@field select_first           fun(self: rex.BlockHandle, args?: table): table?, string?
 ---@field select_last            fun(self: rex.BlockHandle, args?: table): table?, string?
 ---@field select_next            fun(self: rex.BlockHandle, args?: table): table?, string?
@@ -1672,9 +1672,9 @@ bit = {}
 ---@class rex.Utf8
 ---@field charpattern string
 ---@field char        fun(...: integer): string
----@field len         fun(s: string, i?: integer, j?: integer): integer?, integer? Returns nil and the position of the first invalid byte.
+---@field len         fun(s: string, i?: integer, j?: integer): integer?, integer?          Returns nil and the position of the first invalid byte.
 ---@field codepoint   fun(s: string, i?: integer, j?: integer): integer ...
----@field codes       fun(s: string): (fun(s: string, position: integer): integer, integer), string, integer
+---@field codes       fun(s: string): (fun(s: string, position: integer): integer, integer) , string, integer
 ---@field offset      fun(s: string, n: integer, i?: integer): integer?
 
 ---@type rex.Utf8
@@ -1705,8 +1705,8 @@ utf8 = {}
 ---@field writestring fun(self: rex.Buffer, offset: integer, value: string, count?: integer)
 ---@field fill        fun(self: rex.Buffer, offset: integer, value: integer, count?: integer)
 ---@field copy        fun(self: rex.Buffer, offset: integer, source: rex.Buffer, from?: integer, count?: integer)
----@field pack        fun(self: rex.Buffer, offset: integer, format: string, ...: any): integer Returns the offset after the values.
----@field unpack      fun(self: rex.Buffer, offset: integer, format: string): any ...           Returns the values, then the offset after them.
+---@field pack        fun(self: rex.Buffer, offset: integer, format: string, ...: any): integer                   Returns the offset after the values.
+---@field unpack      fun(self: rex.Buffer, offset: integer, format: string): any ...                             Returns the values, then the offset after them.
 
 ---@class rex.BufferLibrary: rex.Buffer
 ---@field create     fun(size: integer): rex.Buffer
@@ -1716,14 +1716,14 @@ utf8 = {}
 buffer = {}
 
 ---@param format string
----@param ... any
+---@param ...    any
 ---@return string
 function string.pack(format, ...) end
 
 -- Returns the values, then the position after them.
 ---@param format string
----@param s string
----@param pos? integer
+---@param s      string
+---@param pos?   integer
 ---@return any ...
 function string.unpack(format, s, pos) end
 
@@ -1731,11 +1731,11 @@ function string.unpack(format, s, pos) end
 ---@return integer
 function string.packsize(format) end
 
----@param a table
----@param first integer
----@param last integer
----@param to integer
----@param target? table Defaults to a.
+---@param a       table
+---@param first   integer
+---@param last    integer
+---@param to      integer
+---@param target? table   Defaults to a.
 ---@return table target
 function table.move(a, first, last, to, target) end
 

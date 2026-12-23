@@ -1,7 +1,16 @@
+{ pkgs, ... }:
 {
   plugins = {
     luasnip = {
       enable = true;
+      package = pkgs.vimPlugins.luasnip.overrideAttrs {
+        src = pkgs.fetchFromGitHub {
+          owner = "L3MON4D3";
+          repo = "LuaSnip";
+          rev = "8f449f085441b134cc7c14f7b4cb55b881f6871a";
+          hash = "sha256-j4Y8VweQeHlj4XvnR5gcbYkJDD6kE4CvPQbb82gFegM=";
+        };
+      };
       fromLua = [ { } ];
       settings = {
         update_events = [

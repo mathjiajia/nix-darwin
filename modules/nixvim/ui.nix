@@ -7,6 +7,13 @@
       enable = true;
       callSetup = false;
       package = pkgs.vimPlugins.dropbar-nvim.overrideAttrs (oldAttrs: {
+        version = "14.3.1";
+        src = pkgs.fetchFromGitHub {
+          owner = "Bekaboo";
+          repo = "dropbar.nvim";
+          tag = "v14.3.1";
+          hash = "sha256-TO52sw0ue14bm1j95r2QIEkMELZ+GySl/gyvg7kwm5g=";
+        };
         postPatch =
           (oldAttrs.postPatch or "")
           # sh

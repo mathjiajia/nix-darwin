@@ -42,6 +42,7 @@
         #   "%p"
         # ];
       };
+      hover.symbols = "glyph";
       chktex = {
         onOpenAndSave = false;
         onEdit = false;
