@@ -1,7 +1,7 @@
 {
   programs.yazi.settings = {
+    linemode = "mtime";
     mgr.sort_by = "natural";
-
     preview = {
       max_height = 1800;
       max_width = 1200;

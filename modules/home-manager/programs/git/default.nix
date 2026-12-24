@@ -28,7 +28,9 @@ in
       github.user = "mathjiajia";
       log.date = "iso";
       merge.conflictstyle = "zdiff3";
+      pull.rebase = true;
       push.autoSetupRemote = true;
+      rebase.autoStash = true;
     };
     ignores = lib.splitString "\n" (builtins.readFile globalGitignore);
   };
