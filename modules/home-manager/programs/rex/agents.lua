@@ -1,5 +1,5 @@
 local TERMINAL = "com.superlogical.terminal"
-local AGENT_APPS = { ["claude-code"] = true, codex = true }
+local AGENT_APPS = { ["claude-code"] = true, codex = true, pi = true }
 
 ---@param block rex.BlockInfo?
 local function agent_in(block)

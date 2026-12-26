@@ -34,7 +34,6 @@
       # container # Apple
       elan # lean
       hugo
-      hunk
       luajit
       nodejs
       python3
