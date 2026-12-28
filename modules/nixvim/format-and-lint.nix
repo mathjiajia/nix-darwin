@@ -22,12 +22,6 @@
 
     conform-nvim = {
       enable = true;
-      package = pkgs.vimPlugins.conform-nvim.overrideAttrs (oldAttrs: {
-        postInstall =
-          oldAttrs.postInstall or ""
-          # sh
-          + "mv $out/doc/{recipes.md,conform-nvim_recipes.md}";
-      });
       autoInstall.enable = true;
       settings = {
         formatters.bibtex-tidy.prepend_args = [

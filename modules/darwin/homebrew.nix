@@ -10,7 +10,7 @@ let
     "chatgpt"
     "codex"
     "claude"
-    "claude-code@latest"
+    "claude-code"
     "magpie"
     "raycast-agents"
 

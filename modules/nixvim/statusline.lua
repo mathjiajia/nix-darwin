@@ -1,17 +1,22 @@
+local function mode_label(hl, name)
+	return "%#" .. hl .. "#%#(%$Bold$ " .. name .. " "
+end
+
 local modes = {
-	n = "%#String# Normal ",
-	i = "%#MoreMsg# Insert ",
-	R = "%#ErrorMsg# Replace ",
-	c = "%#WarningMsg# Command ",
-	v = "%#Statement# Visual ",
-	V = "%#Statement# Visual Line ",
-	["\22"] = "%#Statement# Visual Block ",
-	s = "%#Statement# Select ",
-	S = "%#Statement# Select Line ",
-	["\19"] = "%#Statement# Select Block ",
-	r = "%#Title# Prompt ",
-	["!"] = "%#Title# Shell ",
-	t = "%#Title# Terminal "
+	n = mode_label("String", "Normal"),
+	i = mode_label("MoreMsg", "Insert"),
+	R = mode_label("ErrorMsg", "Replace"),
+	c = mode_label("WarningMsg", "Command"),
+	v = mode_label("Statement", "Visual"),
+	V = mode_label("Statement", "Visual Line"),
+	["\22"] = mode_label("Statement", "Visual Block"),
+	s = mode_label("Statement", "Select"),
+	S = mode_label("Statement", "Select Line"),
+	["\19"] = mode_label("Statement", "Select Block"),
+	r = mode_label("Title", "Prompt"),
+	["!"] = mode_label("Title", "Shell"),
+	t = mode_label("Title", "Terminal"),
+	unknown = mode_label("Title", "Unknown")
 }
 
 local group = vim.api.nvim_create_augroup("UserStatusline", { clear = true })
@@ -154,18 +159,19 @@ end
 
 local function file_icon()
 	local ft = vim.bo.filetype
-	if ft == "" or not _G.MiniIcons then return "" end
-	return "%#Type#" .. _G.MiniIcons.get("filetype", ft) .. " "
+	if ft == "" then return "" end
+	local icon, hl = require("real-icons").get("file", vim.api.nvim_buf_get_name(0), { filetype = ft })
+	return "%#" .. hl .. "#" .. icon .. " "
 end
 
 function _G.UserStatusline()
 	local mode = vim.fn.mode()
-	local label = modes[mode] or "%#Title# Unknown "
+	local label = modes[mode] or modes.unknown
 	local buf = vim.api.nvim_get_current_buf()
 	local directory, filename = paths(buf)
 
 	-- %#) returns to the mode color, so the ruler uses it too.
-	return label .. "%#("
+	return label
 		.. git_status() .. "%<%#Directory# "
 		.. directory .. " %*%="
 		.. center(mode, buf) .. diagnostics()

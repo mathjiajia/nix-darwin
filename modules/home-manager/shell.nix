@@ -18,7 +18,7 @@
         # fish
         ''
           set fish_greeting
-          fish_add_path --prepend --path $HOME/.local/bin
+          fish_add_path --path --move ~/.local/bin
 
           if set -q REX_BIN_DIR
           	fish_add_path --path --prepend --move $REX_BIN_DIR

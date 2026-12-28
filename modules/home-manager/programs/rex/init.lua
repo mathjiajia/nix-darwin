@@ -10,7 +10,6 @@ rex.bind("ctrl+cmd+e", "toggle_files")
 
 require("projects")
 
-require("rexiew").setup({})
 -- >>> leaf >>>
 dofile("/Users/jia/.config/rex/plugins/leaf/init.lua").setup({ bin = { "/Users/jia/.local/bin/leaf" } })
 -- <<< leaf <<<

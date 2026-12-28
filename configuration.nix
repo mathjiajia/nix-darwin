@@ -21,7 +21,7 @@ in
   nixpkgs = {
     hostPlatform = "aarch64-darwin";
     config.allowUnfree = true;
-    # overlays = [ ];
+    overlays = [ (import ./overlays) ];
   };
 
   system = {

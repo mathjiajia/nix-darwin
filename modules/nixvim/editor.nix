@@ -1,7 +1,7 @@
-{ pkgs, ... }: {
+{
   plugins = {
     # blink-indent.enable = true;
-    fff.enable = true;
+    # fff.enable = true;
     flash.enable = true;
 
     gitsigns = {
@@ -75,24 +75,6 @@
 
     snacks = {
       enable = true;
-      package = pkgs.vimPlugins.snacks-nvim.overrideAttrs (oldAttrs: {
-        postPatch =
-          (oldAttrs.postPatch or "")
-          # sh
-          + ''
-            substituteInPlace lua/snacks/image/terminal.lua \
-              --replace-fail 'local environments = {' \
-              'local environments = {
-              { name = "rex", terminal = "rex", supported = true, placeholders = true },'
-          '';
-        postInstall =
-          (oldAttrs.postInstall or "")
-          # sh
-          + ''
-            mkdir $out/after
-            mv $out/{queries,after/queries}
-          '';
-      });
       settings = {
         indent = {
           enabled = true;
@@ -112,10 +94,10 @@
     };
   };
 
-  globals.fff = {
-    lazy_sync = true;
-    layout.prompt_position = "top";
-  };
+  # globals.fff = {
+  #   lazy_sync = true;
+  #   layout.prompt_position = "top";
+  # };
 
   keymaps = [
     {
@@ -137,29 +119,9 @@
     {
       mode = "n";
       key = "<leader>ff";
-      action.__raw = ''function() require("fff").find_files() end'';
+      # action.__raw = ''function() require("fff").find_files() end'';
+      action.__raw = "function() Snacks.picker.files() end";
       options.desc = "[F]ind [f]iles";
-    }
-    {
-      mode = "n";
-      key = "<leader>fg";
-      action.__raw = ''function() require("fff").live_grep() end'';
-      options.desc = "[F]ind text with live [g]rep";
-    }
-    {
-      mode = "n";
-      key = "<leader>fz";
-      action.__raw = ''function() require("fff").live_grep({ grep = { modes = { "fuzzy", "plain" } } }) end'';
-      options.desc = "[F]ind text with fu[z]zy grep";
-    }
-    {
-      mode = [
-        "n"
-        "x"
-      ];
-      key = "<leader>fw";
-      action.__raw = ''function() require("fff").live_grep_under_cursor() end'';
-      options.desc = "[F]ind current [w]ord or selection";
     }
 
     {
@@ -290,6 +252,13 @@
     }
     {
       mode = "n";
+      key = "<leader>sg";
+      # action.__raw = ''function() require("fff").live_grep() end'';
+      action.__raw = "function() Snacks.picker.grep({ regex = false }) end";
+      options.desc = "[S]earch with live [g]rep";
+    }
+    {
+      mode = "n";
       key = "<leader>sh";
       action.__raw = "function() Snacks.picker.help() end";
       options.desc = "[S]earch [h]elp pages";
@@ -317,6 +286,23 @@
       key = "<leader>su";
       action.__raw = "function() Snacks.picker.undo() end";
       options.desc = "[S]earch [u]ndo history";
+    }
+    {
+      mode = [
+        "n"
+        "x"
+      ];
+      key = "<leader>sw";
+      # action.__raw = ''function() require("fff").live_grep_under_cursor() end'';
+      action.__raw = ''
+        function()
+          local mode = vim.fn.mode()
+          if mode == "n" then return Snacks.picker.grep_word({ live = true }) end
+          local lines = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = mode })
+          Snacks.picker.grep({ search = table.concat(lines, " "), regex = false })
+        end
+      '';
+      options.desc = "[S]earch current [w]ord or selection";
     }
     # LSP
     {

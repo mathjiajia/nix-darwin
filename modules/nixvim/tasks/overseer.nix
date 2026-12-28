@@ -1,14 +1,5 @@
-{ pkgs, ... }: {
-  plugins.overseer = {
-    enable = true;
-    # callSetup = false;
-    package = pkgs.vimPlugins.overseer-nvim.overrideAttrs (oldAttrs: {
-      postInstall =
-        (oldAttrs.postInstall or "")
-        # sh
-        + "mv $out/doc/{recipes.md,overseer-nvim_recipes.md}";
-    });
-  };
+{
+  plugins.overseer.enable = true;
 
   extraFiles."lua/overseer/template/user".source = ./templates;
 
