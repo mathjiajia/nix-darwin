@@ -7,16 +7,17 @@ final: prev: {
         hash = "sha256-/Q3rI0vrPCjG4s8tEGkwrOjGQ/816LqpPdVGRKhTEV8=";
       };
 
+      # Use Latte's red/green in light terminals and Bamboo's DiffDelete/DiffAdd in dark ones.
       postPatch = ''
         substituteInPlace pkg/diff_renderer/palette.go \
-          --replace-fail 'bg("#ff0000", 0.27)' 'bg("#ffebe9", 0.8)' \
-          --replace-fail 'bg("#ff0000", 0.45)' 'bg("#ffcecb", 0.9)' \
-          --replace-fail 'bg("#00ff00", 0.27)' 'bg("#dafbe1", 0.8)' \
-          --replace-fail 'bg("#00f000", 0.7)' 'bg("#aceebb", 0.9)' \
-          --replace-fail 'bg("#800000", 0.75)' 'bg("#3d1f28", 0.8)' \
-          --replace-fail 'bg("#d01818", 0.8)' 'bg("#67252d", 0.9)' \
-          --replace-fail 'bg("#005000", 0.75)' 'bg("#12261e", 0.8)' \
-          --replace-fail 'bg("#149014", 0.8)' 'bg("#1b4721", 0.9)'
+          --replace-fail 'bg("#ff0000", 0.27)' 'bg("#d20f39", 0.17)' \
+          --replace-fail 'bg("#ff0000", 0.45)' 'bg("#d20f39", 0.26)' \
+          --replace-fail 'bg("#00ff00", 0.27)' 'bg("#40a02b", 0.22)' \
+          --replace-fail 'bg("#00f000", 0.7)' 'bg("#40a02b", 0.42)' \
+          --replace-fail 'bg("#800000", 0.75)' 'bg("#893f45", 0.7)' \
+          --replace-fail 'bg("#d01818", 0.8)' 'bg("#893f45", 1.0)' \
+          --replace-fail 'bg("#005000", 0.75)' 'bg("#40531b", 0.7)' \
+          --replace-fail 'bg("#149014", 0.8)' 'bg("#40531b", 1.0)'
       '';
     }
   );
@@ -34,6 +35,10 @@ final: prev: {
     _: prevVim: {
       conform-nvim = prevVim.conform-nvim.overrideAttrs (old: {
         postInstall = (old.postInstall or "") + "mv $out/doc/{recipes.md,conform-nvim_recipes.md}";
+      });
+
+      overseer-nvim = prevVim.overseer-nvim.overrideAttrs (old: {
+        postInstall = (old.postInstall or "") + "mv $out/doc/{recipes.md,overseer-nvim_recipes.md}";
       });
 
       dropbar-nvim = prevVim.dropbar-nvim.overrideAttrs {
@@ -59,10 +64,6 @@ final: prev: {
           hash = "sha256-j4Y8VweQeHlj4XvnR5gcbYkJDD6kE4CvPQbb82gFegM=";
         };
       };
-
-      overseer-nvim = prevVim.overseer-nvim.overrideAttrs (old: {
-        postInstall = (old.postInstall or "") + "mv $out/doc/{recipes.md,overseer-nvim_recipes.md}";
-      });
 
       snacks-nvim = prevVim.snacks-nvim.overrideAttrs (old: {
         postPatch = (old.postPatch or "") + ''
