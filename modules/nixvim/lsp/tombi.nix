@@ -1,5 +1,5 @@
 {
-  lsp.servers.taplo = {
+  lsp.servers.tombi = {
     enable = true;
     package = null;
   };

@@ -8,8 +8,8 @@
     ./pyrefly.nix
     # ./ruff.nix
     ./sourcekit.nix
-    ./taplo.nix
     ./texlab.nix
+    ./tombi.nix
   ];
 
   plugins.lspconfig.enable = true;

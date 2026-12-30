@@ -1,26 +1,13 @@
 final: prev: {
-  lazygit = prev.lazygit.overrideAttrs (
-    finalAttrs: old: {
-      version = "0.69.0";
-      src = old.src.override {
-        tag = "v${finalAttrs.version}";
-        hash = "sha256-/Q3rI0vrPCjG4s8tEGkwrOjGQ/816LqpPdVGRKhTEV8=";
-      };
-
-      # Use Latte's red/green in light terminals and Bamboo's DiffDelete/DiffAdd in dark ones.
-      postPatch = ''
-        substituteInPlace pkg/diff_renderer/palette.go \
-          --replace-fail 'bg("#ff0000", 0.27)' 'bg("#d20f39", 0.17)' \
-          --replace-fail 'bg("#ff0000", 0.45)' 'bg("#d20f39", 0.26)' \
-          --replace-fail 'bg("#00ff00", 0.27)' 'bg("#40a02b", 0.22)' \
-          --replace-fail 'bg("#00f000", 0.7)' 'bg("#40a02b", 0.42)' \
-          --replace-fail 'bg("#800000", 0.75)' 'bg("#893f45", 0.7)' \
-          --replace-fail 'bg("#d01818", 0.8)' 'bg("#893f45", 1.0)' \
-          --replace-fail 'bg("#005000", 0.75)' 'bg("#40531b", 0.7)' \
-          --replace-fail 'bg("#149014", 0.8)' 'bg("#40531b", 1.0)'
-      '';
-    }
-  );
+  # jesseduffield/lazygit#6440
+  lazygit = prev.lazygit.overrideAttrs (old: {
+    version = "0.69.0-unstable-2026-12-29";
+    src = old.src.override {
+      tag = null;
+      rev = "857be9d543afb7f2db9e8c6c97fa2dbb25f242ed";
+      hash = "sha256-l4gq5CG2SZ6i+YWgQdsLCLx1W41HP5bexQ2NLwDcyj4=";
+    };
+  });
 
   # NixOS/nixpkgs#567008
   lldb = prev.lldb.overrideAttrs (
@@ -33,6 +20,45 @@ final: prev: {
 
   vimPlugins = prev.vimPlugins.extend (
     _: prevVim: {
+      # blink.cmp v2, pinned to the revision tested by blink-ripgrep 2.2.9.
+      blink-cmp = prevVim.blink-cmp.overrideAttrs (
+        finalAttrs: old:
+        let
+          blink-fuzzy-lib = old.passthru.blink-fuzzy-lib.overrideAttrs {
+            inherit (finalAttrs) src version;
+            cargoHash = "sha256-W1itx0EY4nuPqKyKOlvdGwQH9bm5uh4Vui/gxWEBEDM=";
+          };
+        in
+        {
+          version = "2.0.0-pre-2026-12-22";
+          name = "vimplugin-${old.pname}-${finalAttrs.version}";
+          src = old.src.override {
+            tag = null;
+            rev = "450825b13c2a0053ce045c7401593e55343aa8db";
+            hash = "sha256-dgeeeDuXPHHpDy46YvZ/eCHuekHmWZsOr9YDlTdTQiY=";
+          };
+          dependencies = [ prevVim.blink-lib ];
+          preInstall = ''
+            mkdir -p lib
+            ln -s ${blink-fuzzy-lib}/lib/libblink_cmp_fuzzy.* lib/
+          '';
+          passthru = old.passthru // {
+            inherit blink-fuzzy-lib;
+          };
+        }
+      );
+
+      blink-ripgrep-nvim = prevVim.blink-ripgrep-nvim.overrideAttrs (
+        finalAttrs: old: {
+          version = "2.2.9";
+          name = "vimplugin-${old.pname}-${finalAttrs.version}";
+          src = old.src.override {
+            tag = "v${finalAttrs.version}";
+            hash = "sha256-ZgIpDjdqRr9bupPA0JnMo33bdgxRbHOjME6BT4wY6xk=";
+          };
+        }
+      );
+
       conform-nvim = prevVim.conform-nvim.overrideAttrs (old: {
         postInstall = (old.postInstall or "") + "mv $out/doc/{recipes.md,conform-nvim_recipes.md}";
       });
@@ -56,12 +82,13 @@ final: prev: {
         '';
       };
 
+      # L3MON4D3/LuaSnip#1461
       luasnip = prevVim.luasnip.overrideAttrs {
         src = final.fetchFromGitHub {
           owner = "L3MON4D3";
           repo = "LuaSnip";
-          rev = "8f449f085441b134cc7c14f7b4cb55b881f6871a";
-          hash = "sha256-j4Y8VweQeHlj4XvnR5gcbYkJDD6kE4CvPQbb82gFegM=";
+          rev = "bd2f80afae3c555c3bbd293f9d00c93ebd88eb19";
+          hash = "sha256-fwB3zy6z0LY9XFMT2WBiOBNgPq5BvX2psIj3iEj/w9w=";
         };
       };
 

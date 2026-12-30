@@ -26,7 +26,6 @@
         "/Applications/Rex.app"
         "/Applications/Darkline.app"
         "/Applications/Zotero.app"
-        "/Applications/PDF Expert.app"
       ]
       ++ lib.optionals config.profiles.macbook.enable [
         "/Applications/WeChat.app"

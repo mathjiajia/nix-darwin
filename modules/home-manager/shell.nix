@@ -14,11 +14,11 @@
 
     fish = {
       enable = true;
+      shellInit = "fish_add_path --path --move ~/.local/bin";
       interactiveShellInit =
         # fish
         ''
           set fish_greeting
-          fish_add_path --path --move ~/.local/bin
 
           if set -q REX_BIN_DIR
           	fish_add_path --path --prepend --move $REX_BIN_DIR

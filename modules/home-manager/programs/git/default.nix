@@ -48,6 +48,20 @@ in
         nerdFontsVersion = "3";
         sidePanelWidth = 0.25;
         tabWidth = 2;
+        # Claude Code's diff backgrounds
+        lightTheme.diffColors = {
+          deletedLine.bg = "#ffdcdc";
+          deletedWords.bg = "#ffc7c7";
+          addedLine.bg = "#dcffdc";
+          addedWords.bg = "#b2ffb2";
+        };
+        # Bamboo's DiffDelete/DiffAdd, dimmed for whole lines
+        darkTheme.diffColors = {
+          deletedLine.bg = "#643137";
+          deletedWords.bg = "#893f45";
+          addedLine.bg = "#313f1a";
+          addedWords.bg = "#40531b";
+        };
       };
     };
   };

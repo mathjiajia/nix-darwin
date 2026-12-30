@@ -60,10 +60,12 @@
             "ripgrep"
           ];
           providers = {
+            lsp.async = true;
             snippets.opts.show_autosnippets = false;
             ripgrep = {
               module = "blink-ripgrep";
               name = "Ripgrep";
+              opts.future_features.use_blink_nightly = true;
             };
           };
         };

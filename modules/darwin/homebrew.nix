@@ -52,7 +52,7 @@ let
     "tailscale-app"
 
     # Research
-    "darkline"
+    # "darkline"
     "pdf-expert"
     "sage"
     "skim"

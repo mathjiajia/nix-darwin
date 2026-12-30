@@ -41,11 +41,10 @@
 
       # Language servers
       emmylua-ls
-      marksman # with lsp/marksman.nix
+      marksman
       nixd
       pyrefly
       ruff
-      taplo
       # Remove the patch once https://github.com/latex-lsp/texlab/pull/1657 is released
       (texlab.overrideAttrs (oldAttrs: {
         patches = (oldAttrs.patches or [ ]) ++ [
@@ -56,6 +55,7 @@
           })
         ];
       }))
+      tombi
 
       # Fonts
       lxgw-wenkai
