@@ -9,15 +9,6 @@ final: prev: {
     };
   });
 
-  # NixOS/nixpkgs#567008
-  lldb = prev.lldb.overrideAttrs (
-    old:
-    final.lib.optionalAttrs (!(builtins.elem final.darwin.sigtool old.nativeBuildInputs)) {
-      nativeBuildInputs = old.nativeBuildInputs ++ [ final.darwin.sigtool ];
-      cmakeFlags = old.cmakeFlags ++ [ (final.lib.cmakeFeature "CMAKE_CODESIGN" "codesign") ];
-    }
-  );
-
   vimPlugins = prev.vimPlugins.extend (
     _: prevVim: {
       # blink.cmp v2, pinned to the revision tested by blink-ripgrep 2.2.9.
@@ -114,6 +105,77 @@ final: prev: {
       #       --replace-fail "end_col = vim.fn.strdisplaywidth(icon)" "end_col = #icon, priority = 110"
       #   '';
       # });
+
+      # math-conceal-nvim = final.vimUtils.buildVimPlugin {
+      #   name = "math-conceal";
+      #   version = "2026-11-20";
+      #   src = final.fetchFromGitHub {
+      #     owner = "pxwg";
+      #     repo = "math-conceal.nvim";
+      #     rev = "de0ff1b75fcb53b9e078e8e78e600a20cb367654";
+      #     hash = "sha256-UxsUpeVyYjOfAtmEkpl1xYrDE+Gk3Z1xeGYJfi1z2XI=";
+      #   };
+      # };
+
+      # md-render-nvim = final.vimUtils.buildVimPlugin {
+      #   pname = "md-render";
+      #   version = "2026-12-28";
+      #   src = final.fetchFromGitHub {
+      #     owner = "delphinus";
+      #     repo = "md-render.nvim";
+      #     rev = "v3.18.2";
+      #     hash = "sha256-kIwX3bsurF0uVvf/JEifJzhnHtPf/gkPLZt5VVNzzLg=";
+      #   };
+      # };
+
+      # scry-nvim = final.vimUtils.buildVimPlugin {
+      #   pname = "scry";
+      #   version = "0.0.0";
+      #   src = final.fetchFromCodeberg {
+      #     owner = "vi6jm";
+      #     repo = "scry.nvim";
+      #     rev = "b643f304751cad6ed9550ddb1b0100e0452b1e6e";
+      #     hash = "sha256-riai1B5dtQt661mtXXerExIxgiatfOminUXeH6ksiAA=";
+      #   };
+      # };
+
+      nvim-latex-conceal = final.vimUtils.buildVimPlugin {
+        pname = "latex-conceal";
+        version = "2026-12-31";
+        src = final.fetchFromGitHub {
+          owner = "mathjiajia";
+          repo = "nvim-latex-conceal";
+          rev = "8128f79a271b0ec67ed0b14b7e97b21ebe86585e";
+          hash = "sha256-VoT6xqeO1kM9kFdsZHkIHJQ8zjEdyVmgINUxEMpnqQE=";
+        };
+      };
+
+      nvim-math-snippets = final.vimUtils.buildVimPlugin {
+        pname = "math-snippets";
+        version = "2026-12-14";
+        src = final.fetchFromGitHub {
+          owner = "mathjiajia";
+          repo = "nvim-math-snippets";
+          rev = "9fa0d1c1ea02fd97b54a7f805cc7081386d24af3";
+          hash = "sha256-uQsIb7wLOjwOSdcDy0L4v7PDKbk79DsTXYnUGPNqC54=";
+        };
+        nvimSkipModules = [
+          "math-snippets.conditions"
+          "math-snippets.latex"
+        ];
+      };
+
+      # Mirsmog/real-icons.nvim#8
+      real-icons-nvim = final.vimUtils.buildVimPlugin {
+        pname = "real-icons.nvim";
+        version = "2026-12-31";
+        src = final.fetchFromGitHub {
+          owner = "Mirsmog";
+          repo = "real-icons.nvim";
+          rev = "ff82722e2c7529669130bb4dc06d619e50ef9154";
+          hash = "sha256-16YZEsr1BicmAkIbbe1E6ETf+480iGUvhfNklKQopeo=";
+        };
+      };
     }
   );
 }

@@ -5,14 +5,12 @@
     package = null;
     config.settings.texlab = {
       build = {
-        executable = "latexmk";
         args = [
           "-interaction=nonstopmode"
           "-synctex=1"
           "%f"
         ];
         onSave = true;
-        forwardSearchAfter = false;
       };
       forwardSearch = {
         executable = "/Applications/Darkline.app/Contents/MacOS/Darkline";
@@ -43,11 +41,6 @@
         # ];
       };
       hover.symbols = "glyph";
-      chktex = {
-        onOpenAndSave = false;
-        onEdit = false;
-      };
-      diagnosticsDelay = 300;
       diagnostics.ignoredPatterns = [
         "Overfull"
         "Underfull"

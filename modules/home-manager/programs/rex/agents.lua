@@ -1,5 +1,5 @@
 local TERMINAL = "com.superlogical.terminal"
-local AGENT_APPS = { ["claude-code"] = true, codex = true, pi = true }
+local AGENT_APPS = { ["claude-code"] = true, codex = true, pi = true, opencode = true }
 
 ---@param block rex.BlockInfo?
 local function agent_in(block)
@@ -25,7 +25,7 @@ local function agent_in(block)
 	end
 end
 
-local M = { NONE = "no Codex or Claude Code pane in this session" }
+local M = { NONE = "no agent pane in this session" }
 
 function M.list()
 	local agents = {}

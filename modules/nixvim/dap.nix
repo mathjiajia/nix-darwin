@@ -39,7 +39,6 @@
         };
       signs = {
         dapBreakpoint = {
-          linehl = "";
           numhl = "DapBreakpoint";
           text = "󰙧";
           texthl = "DapBreakpoint";
@@ -51,12 +50,10 @@
           texthl = "DapBreakpointCondition";
         };
         dapBreakpointRejected = {
-          numhl = "";
           text = "";
           texthl = "DapBreakpointRejected";
         };
         dapLogPoint = {
-          numhl = "";
           text = "";
           texthl = "DapLogPoint";
         };

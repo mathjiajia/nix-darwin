@@ -3,8 +3,8 @@ let
   yazi-flavors = pkgs.fetchFromGitHub {
     owner = "yazi-rs";
     repo = "flavors";
-    rev = "38c08d8eb9ea0d28c8c911a249a08f27ba2151ac";
-    hash = "sha256-lITDt1QvL54u6gbJiGixPyP6lk72f3rkiNPDrUg6G8I=";
+    rev = "875233e3ef9c6423bf73e27747ab29799a146f49";
+    hash = "sha256-9DePBspU+Kj/7zmPYXOQ1VmkuDp+uRsMbYExO/9Isio=";
   };
 in
 {

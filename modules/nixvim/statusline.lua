@@ -171,13 +171,8 @@ function _G.UserStatusline()
 	local directory, filename = paths(buf)
 
 	-- %#) returns to the mode color, so the ruler uses it too.
-	return label
-		.. git_status() .. "%<%#Directory# "
-		.. directory .. " %*%="
-		.. center(mode, buf) .. diagnostics()
-		.. " " .. file_icon()
-		.. "%#Directory#" .. filename
-		.. " %#) " .. ruler
+	return label .. git_status() .. "%<%#Directory# " .. directory .. " %*%=" .. center(mode, buf) .. diagnostics() .. " "
+		.. file_icon() .. "%#Directory#" .. filename .. " %#) " .. ruler
 end
 
 vim.go.statusline = "%!v:lua.UserStatusline()"

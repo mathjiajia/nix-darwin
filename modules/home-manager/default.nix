@@ -45,15 +45,15 @@
       nixd
       pyrefly
       ruff
-      # Remove the patch once https://github.com/latex-lsp/texlab/pull/1657 is released
-      (texlab.overrideAttrs (oldAttrs: {
-        patches = (oldAttrs.patches or [ ]) ++ [
-          (fetchpatch2 {
-            url = "https://github.com/latex-lsp/texlab/compare/50ac0b2...mathjiajia:203f274.diff?full_index=1";
-            excludes = [ "CHANGELOG.md" ];
-            hash = "sha256-uhHRjc0DD2Vmk4voHVZIOC3oByNyTAW3PfBym4Z48zY=";
-          })
-        ];
+      # Remove the override once https://github.com/latex-lsp/texlab/pull/1657 is released
+      (texlab.overrideAttrs (old: {
+        version = "5.26.0-unstable-2026-12-23";
+        src = old.src.override {
+          tag = null;
+          rev = "203f274ef5965f263ba293b85036e91d653f3027";
+          hash = "sha256-u/R3khAn8/Z53d2vNu4nz6g5YeCL/vb42VfI5Ca3VP8=";
+        };
+        cargoHash = "sha256-fawtD0WvtpSl8YDqgUsaKbXCWwU6tyThAiAEzz0x+b0=";
       }))
       tombi
 
